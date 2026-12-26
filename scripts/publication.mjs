@@ -12,7 +12,9 @@
      avec son nom ;
    - on publie ses Flèches : saison, destination, formule. Et son sexe, sans
      lequel les palmarès féminin et masculin n'existent plus ;
-   - on ne publie ni club, ni fédération, ni département, ni pays, ni âge, ni
+   - on publie son club, celui de sa dernière Flèche, si au moins SEUIL_CLUB
+     personnes sous code le partagent : seul de son club, on est reconnu ;
+   - on ne publie ni fédération, ni département, ni pays, ni âge, ni
      date exacte, ni n° d'homologation : les brochures annuelles du club
      donnent le nom en face du numéro, donc le numéro vaut le nom ;
    - les chiffres d'un club de moins de SEUIL_CLUB fléchards sont masqués, et
@@ -97,6 +99,7 @@ export function construirePublication(base, fleches, consentements = {}) {
      à retrouver les noms */
   const flechards = []
   const laureats = []
+  const clubDe = new Map() // code → club, pour les personnes sous code
   for (const p of [...base.flechards].sort((a, b) => (a.code < b.code ? -1 : 1))) {
     if (!MOTIF_CODE.test(p.code)) throw new Error(`Code fléchard invalide : ${p.code}`)
     const mes = rides.get(p.code)
@@ -111,6 +114,7 @@ export function construirePublication(base, fleches, consentements = {}) {
     }
     const i = identitePublique(p, { club: dernier?.club ?? '', fede: dernier?.fede ?? '' }, consent.get(p.code))
     if (i) ligne.i = i
+    else if (dernier) clubDe.set(p.code, dernier.club)
     flechards.push(ligne)
     const e = express(mes, fleches.length)
     if (e) laureats.push({ c: p.code, ...e })
@@ -181,6 +185,15 @@ export function construirePublication(base, fleches, consentements = {}) {
       }
     })
 
+  /* club des personnes sous code : son rang dans la liste des clubs */
+  const sousCode = new Map()
+  for (const nom of clubDe.values()) sousCode.set(nom, (sousCode.get(nom) ?? 0) + 1)
+  const rangClub = new Map(clubs.map((c, n) => [c.nom, n]))
+  for (const ligne of flechards) {
+    const nom = clubDe.get(ligne.c)
+    if (nom && sousCode.get(nom) >= SEUIL_CLUB) ligne.k = rangClub.get(nom)
+  }
+
   return {
     format: FORMAT_PUBLIC,
     maj: base.maj,
@@ -201,8 +214,11 @@ export function verifierPublication(pub, base, consentements = {}) {
   const consent = consentements instanceof Map ? consentements : new Map(Object.entries(consentements))
   const racine = new Set(['format', 'maj', 'seuil', 'fleches', 'flechards', 'pionniers', 'express', 'clubs'])
   for (const k of Object.keys(pub)) if (!racine.has(k)) erreurs.push(`champ inattendu : ${k}`)
+  const sousCode = new Map()
+  for (const p of pub.flechards) if ('k' in p) sousCode.set(p.k, (sousCode.get(p.k) ?? 0) + 1)
+  for (const [k, n] of sousCode) if (!pub.clubs[k] || n < pub.seuil) erreurs.push(`club ${k} affiché pour ${n} personne(s) sous code`)
   for (const p of pub.flechards) {
-    for (const k of Object.keys(p)) if (!['c', 's', 'f', 'i'].includes(k)) erreurs.push(`${p.c} : champ inattendu ${k}`)
+    for (const k of Object.keys(p)) if (!['c', 's', 'f', 'i', 'k'].includes(k)) erreurs.push(`${p.c} : champ inattendu ${k}`)
     if (!MOTIF_CODE.test(p.c)) erreurs.push(`code invalide ${p.c}`)
     if (p.i && consent.get(p.c)?.statut !== 'valide') erreurs.push(`${p.c} : identité publiée sans consentement`)
     for (const r of p.f) if (r.length !== 3) erreurs.push(`${p.c} : ligne de palmarès trop détaillée`)

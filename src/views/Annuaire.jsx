@@ -100,12 +100,15 @@ export default function Annuaire({ lang, data, routeParam }) {
     }
 
     // 3. filtres portant sur la personne
+    //    un nom de club complet ne prend que ce club, un morceau prend tous ceux qui le contiennent
+    const fc = norm(f.club)
+    const clubExact = options.clubNames.some((c) => norm(c) === fc)
     const out = []
     for (const p of participants) {
       const a = parId.get(p.id)
       if (!a) continue
       if (f.sexe && p.sexe !== f.sexe) continue
-      if (f.club && norm(p.club) !== norm(f.club)) continue
+      if (fc && (clubExact ? norm(p.club) !== fc : !norm(p.club).includes(fc))) continue
       if (f.fede && p.fede !== f.fede) continue
       if (f.dept && p.dept !== f.dept) continue
       if (f.pays && p.pays !== f.pays) continue
@@ -242,7 +245,7 @@ export default function Annuaire({ lang, data, routeParam }) {
               id="an-q"
               type="search"
               value={q}
-              placeholder={L('Un code (KR-482), un nom…', 'A code (KR-482), a name…')}
+              placeholder={L('Un code (KR-482), un nom, un club…', 'A code (KR-482), a name, a club…')}
               onChange={(e) => setQ(e.target.value)}
             />
           </div>
@@ -467,6 +470,7 @@ export default function Annuaire({ lang, data, routeParam }) {
                       {p.complete && (
                         <span className="mention">{t('f.complete')}</span>
                       )}
+                      {p.club && <span className="cell-sub tel-seul">{nomClub(p.club, lang)}</span>}
                     </th>
                     {avecClub && (
                       <td className={`large-seul${tri === 'club' ? ' is-sorted' : ''}`}>{nomClub(p.club, lang) || '—'}</td>

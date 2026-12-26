@@ -68,6 +68,7 @@ function publicationValide(p) {
       (x.s === 'F' || x.s === 'H') &&
       Array.isArray(x.f) &&
       x.f.every((r) => r[0] >= 1954 && r[0] <= 2100 && Number.isInteger(r[0]) && referentiel[r[1]] && ['O', 'A', 'B'].includes(r[2])) &&
+      (x.k === undefined || (entier(x.k) && x.k < p.clubs.length)) &&
       (!x.i || Object.values(x.i).every((v) => court(v))),
   )
 }
@@ -88,7 +89,7 @@ export function deplier(pub, ref) {
       nom: i.nom ?? x.c,
       prenom: i.prenom ?? '',
       sexe: x.s,
-      club: i.club ?? '',
+      club: i.club ?? pub.clubs[x.k]?.nom ?? '',
       fede: i.fede ?? '',
       dept: i.dept ?? '',
       pays: i.pays ?? '',
@@ -189,7 +190,7 @@ export function norm(s) {
     .trim()
 }
 
-/** Index de recherche : code du fléchard, et nom ou club s'il les a rendus publics. */
+/** Index de recherche : code du fléchard, club, et nom s'il l'a rendu public. */
 export function buildIndex(participants) {
   const map = new Map()
   for (const p of participants) {

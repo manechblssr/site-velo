@@ -55,9 +55,17 @@
 .table--20 .res a { display: inline-block; padding-block: 4px; color: var(--bleu); text-underline-offset: 4px; }
 .table--20 .res a + a { margin-left: 14px; }
 
+@media (min-width: 640px) { .tel-seul { display: none !important; } }
 @media (max-width: 639px) {
   .large-seul { display: none !important; }
   .table-scroll { overflow: visible; }
+  /* année par année : dix colonnes, le tableau glisse seul et l'année reste en vue */
+  .table-scroll:has(.table-app--evolution) { overflow-x: auto; }
+  .table-app--evolution :is(th, td) { padding-inline: 10px !important; }
+  .table-app--evolution tr > :first-child { position: sticky; left: 0; z-index: 1; padding-left: 0 !important; background: #fff !important; }
+  .pager { justify-content: space-between; gap: 8px !important; }
+  .pager .btn { padding-inline: 12px; }
+  .pager .btn svg { display: none; }
   .table-app--lite { min-width: 0; }
   .table-app thead th { padding: 8px 6px; }
   .table-app thead th.th-click .th-sort { padding: 8px 6px; }
@@ -402,3 +410,8 @@ td[data-c='B']::before { color: var(--bronze); }
   .pl__heures :is(th, td) { padding-right: 8px; }
   .pl__heures .num { padding-left: 6px; }
 }
+
+/* records : un nom de club long passe à la ligne */
+.record-list { min-width: 0; }
+.record-list li { min-width: 0; }
+.record-nom { min-width: 0; overflow: visible; white-space: normal; overflow-wrap: anywhere; }

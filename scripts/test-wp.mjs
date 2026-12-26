@@ -138,6 +138,9 @@ async function main() {
   verifier('un accord montre nom, prénom, club, département et pays, rien d’autre', identifies.every((p) => Object.keys(p.i).join() === 'nom,prenom,club,fede,dept,pays'), JSON.stringify(identifies.map((p) => Object.keys(p.i))))
   verifier('aucune trace de l’âge', !/tranche|naissance|"age"/.test(JSON.stringify(await publique()) + (await appel('POST', 'admin/fiche', { code: avec[0] })).texte))
 
+  const parClub = Object.values((await publique()).flechards.reduce((m, p) => (p.k === undefined ? m : { ...m, [p.k]: (m[p.k] ?? 0) + 1 }), {}))
+  verifier('club affiché sous un code : jamais moins de trois personnes', parClub.length > 0 && Math.min(...parClub) >= 3, JSON.stringify(parClub))
+
   const retrait = await appel('POST', 'admin/dossier', { code: avec[0], statut: 'refuse' })
   const neuf = retrait.json.dossier.code
   const apres = await publique()
@@ -186,6 +189,7 @@ async function main() {
   verifier('réponses privées jamais mises en cache', /no-store/.test(avant.entetes.get('cache-control')) && avant.entetes.get('x-accel-expires') === '0')
   const confirme = await moi('confirmer', { moi: true })
   verifier('aucune réponse d’avance', confirme.json.statut === 'attente')
+  verifier('la page annonce le club comme le palmarès le montre', confirme.json.ident.clubSousCode === ((await publique()).flechards.find((p) => p.c === cible).k !== undefined))
   for (let i = 0; i < 31; i++) await moi('lire', { t: String(i).padStart(43, 'z') })
   verifier('trop de jetons inconnus : bloqué', (await moi('lire', { t: 'y'.repeat(43) })).status === 429)
   verifier('un vrai lien marche encore derrière la même adresse', (await moi('lire')).status === 200)

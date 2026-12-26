@@ -16,15 +16,15 @@ export default function Confidentialite({ lang }) {
           <h2>{L('Ce que tout le monde peut voir', 'What anyone can see')}</h2>
           <p>
             {L(
-              'Pour un fléchard sous code : homme ou femme, et la liste de ses Flèches avec leur formule et leur saison. Son nom, son club, son département, les dates exactes et les numéros d’homologation ne sont pas publiés. D’un club de moins de trois fléchards, on ne publie que le nom et le nombre de fléchards.',
-              'For a rider under a code: man or woman, and the list of their Flèches with formula and season. Their name, club, département, exact dates and validation numbers are not published. For a club with fewer than three riders, only its name and number of riders are published.',
+              'Pour un fléchard sous code : homme ou femme, et la liste de ses Flèches avec leur formule et leur saison. Le club de sa dernière Flèche aussi, si au moins trois fléchards sous code le partagent : à un ou deux, on les reconnaîtrait. Son nom, son département, les dates exactes et les numéros d’homologation ne sont pas publiés. D’un club de moins de trois fléchards, on ne publie que le nom et le nombre de fléchards.',
+              'For a rider under a code: man or woman, and the list of their Flèches with formula and season. Also the club of their latest Flèche, if at least three riders under a code share it: with one or two, they could be recognised. Their name, département, exact dates and validation numbers are not published. For a club with fewer than three riders, only its name and number of riders are published.',
             )}
           </p>
           <h2>{L('Faire apparaître son nom, ou le retirer', 'Showing your name, or removing it')}</h2>
           <p>
             {L(
-              'Si le fléchard l’accepte, son nom remplace le code, avec son club, son département et son pays. Sinon, rien ne change. Il peut changer d’avis quand il veut : son nom disparaît et un nouveau code est tiré. Pour demander votre code, donner votre accord ou le retirer, écrivez à',
-              'If the rider agrees, their name replaces the code, along with their club, département and country. Otherwise nothing changes. They can change their mind at any time: the name disappears and a new code is drawn. To ask for your code, give or withdraw your consent, write to',
+              'Si le fléchard l’accepte, son nom remplace le code, avec son club, son département et son pays, quelle que soit la taille du club. Sinon, rien ne change. Il peut changer d’avis quand il veut : son nom disparaît et un nouveau code est tiré. Pour demander votre code, donner votre accord ou le retirer, écrivez à',
+              'If the rider agrees, their name replaces the code, along with their club, département and country, whatever the size of the club. Otherwise nothing changes. They can change their mind at any time: the name disappears and a new code is drawn. To ask for your code, give or withdraw your consent, write to',
             )}{' '}
             <a href="mailto:fleches-et-relais-de-france@audax-club-parisien.com">fleches-et-relais-de-france@audax-club-parisien.com</a>.
           </p>

@@ -35,7 +35,7 @@ export default function Clubs() {
   const totalKm = useMemo(() => participants.reduce((s, p) => s + p.km, 0), [participants])
   const masques = clubs.filter((c) => c.masque).length
 
-  /* index club normalisé → dévoilés (pour la fiche club) */
+  /* index club normalisé → ses fléchards (pour la fiche club) */
   const parClub = useMemo(() => {
     const m = new Map()
     for (const p of participants) {
@@ -137,8 +137,8 @@ export default function Clubs() {
         </div>
         <p className="chapeau">
           {L(
-            `${fmt(clubs.length)} clubs et ${fmt(totalKm)} km depuis 1997. Seuls les totaux du club sont affichés.`,
-            `${fmt(clubs.length)} clubs and ${fmt(totalKm)} km since 1997. Only club totals are shown.`,
+            `${fmt(clubs.length)} clubs et ${fmt(totalKm)} km depuis 1997. Ouvrez un club pour voir ses fléchards et ses saisons.`,
+            `${fmt(clubs.length)} clubs and ${fmt(totalKm)} km since 1997. Open a club to see its riders and seasons.`,
           )}
         </p>
 
@@ -293,11 +293,7 @@ export default function Clubs() {
 
 function FicheClub({ club, parClub, onClose, onGo, L }) {
   const membres = useMemo(
-    () =>
-      (parClub.get(norm(club.nom)) ?? [])
-        .slice()
-        .sort((a, b) => b.nb - a.nb || a.nom.localeCompare(b.nom, 'fr'))
-        .slice(0, 40),
+    () => [...(parClub.get(norm(club.nom)) ?? [])].sort((a, b) => b.nb - a.nb || a.nom.localeCompare(b.nom, 'fr')),
     [parClub, club.nom],
   )
   const annees = useMemo(() => [...club.saisons].reverse(), [club])
@@ -340,16 +336,23 @@ function FicheClub({ club, parClub, onClose, onGo, L }) {
 
           <h3>{L('Ses fléchards', 'Its riders')}</h3>
           {membres.length === 0 ? (
-            <p className="muted">{L('Ils apparaîtront ici à mesure qu’ils accepteront d’être nommés.', 'They will appear here as they agree to be named.')}</p>
+            <p className="muted">{L('Ils sont trop peu pour être listés, même sous un code : on les reconnaîtrait.', 'There are too few of them to be listed, even under a code: they could be recognised.')}</p>
           ) : (
             <ul className="fp__membres">
-              {membres.map((p) => (
+              {membres.slice(0, 40).map((p) => (
                 <li key={p.id}>
                   <button type="button" className="lien" onClick={() => onGo('annuaire', `pid=${p.id}`)}>{nomComplet(p)}</button>
                   <span>{fmt(p.nb)} {p.nb > 1 ? 'Flèches' : 'Flèche'}</span>
                 </li>
               ))}
             </ul>
+          )}
+          {membres.length > 40 && (
+            <p>
+              <button type="button" className="lien" onClick={() => onGo('annuaire', `club=${encodeURIComponent(club.nom)}`)}>
+                {L(`Voir les ${fmt(membres.length)} fléchards du club`, `See all ${fmt(membres.length)} riders`)}
+              </button>
+            </p>
           )}
         </div>
 

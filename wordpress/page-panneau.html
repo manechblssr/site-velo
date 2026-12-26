@@ -428,7 +428,7 @@
         ),
         h('p.fdf-ligne-etat', null,
           h('span.fdf-reponse.' + d.statut, null, STATUTS[d.statut] + '.'),
-          d.statut === 'valide' ? ' Le site affiche son nom, son prénom, son club, son département et son pays. ' : ' Le site affiche seulement le code. ',
+          d.statut === 'valide' ? ' Le site affiche son nom, son prénom, son club, son département et son pays. ' : ' Le site affiche son code, et son club s’il compte au moins trois fléchards sous code. ',
           h('button.fdf-lien', { type: 'button', onclick: () => { vue.qc = p.code; vue.filtre = ''; vue.page = 1; vue.ouvert = p.code; chercheC.value = p.code; ouvrir('consentements') } }, 'Voir le consentement')
         ),
         vue.identite === true
@@ -813,7 +813,7 @@
       const mail = h('input', { type: 'email', value: d.email, placeholder: 'prenom.nom@exemple.fr', autocomplete: 'off' })
       const peutEnvoyer = mailOk(d.email) && d.statut === 'attente'
       const choix = h('div', null,
-        h('p.fdf-aide', null, 'Un accord affiche son nom, son prénom, son club, son département et son pays. Un refus garde seulement le code.'),
+        h('p.fdf-aide', null, 'Un accord affiche son nom, son prénom, son club, son département et son pays. Un refus garde le code, sans le nom.'),
         h('div.fdf-actions', null,
           d.statut !== 'valide' ? h('button.fdf-btn.fdf-prim', { type: 'button', onclick: (e) => sauver(p.code, { statut: 'valide' }, e.target) }, 'Enregistrer son accord') : null,
           d.statut !== 'refuse' ? h('button.fdf-btn', { type: 'button', onclick: (e) => sauver(p.code, { statut: 'refuse' }, e.target) }, 'Enregistrer son refus') : null,

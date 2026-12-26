@@ -226,7 +226,7 @@
         h('h3', null, accord ? 'Avec votre accord, le public voit' : 'Si vous acceptez, le public verra'),
         ligne(i.nom + ' ' + i.prenom, i.club, i.dept ? 'département ' + i.dept : '', i.pays),
         h('h3', null, accord ? 'Si vous le retirez, il verra' : repondu ? 'Aujourd’hui, il voit' : 'Si vous refusez, il verra'),
-        ligne(accord ? 'Un nouveau code' : D.code),
+        ligne(accord ? 'Un nouveau code' : D.code, i.clubSousCode ? i.club : ''),
         h('div.fdf-actions', null,
           accord ? null : h('button.fdf-btn.fdf-prim', { type: 'button', onclick: repondre('valide') }, 'J’accepte, afficher mon nom'),
           D.statut === 'refuse' ? null : h('button.fdf-btn', { type: 'button', onclick: repondre('refuse') }, accord ? 'Retirer mon accord' : 'Je refuse, garder mon code')),

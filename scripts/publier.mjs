@@ -53,7 +53,7 @@ function publier(base, fleches) {
   mkdirSync(PUBLIC, { recursive: true })
   writeFileSync(join(PUBLIC, 'palmares.json'), JSON.stringify(pub))
   const ko = Math.round(JSON.stringify(pub).length / 1024)
-  console.log(`Publié      : palmares.json ${ko} Ko, ${pub.flechards.length} fléchards, tous anonymes, ${pub.clubs.filter((c) => c.nb == null).length} clubs sous le seuil de ${pub.seuil}`)
+  console.log(`Publié      : palmares.json ${ko} Ko, ${pub.flechards.length} fléchards, tous anonymes, ${pub.flechards.filter((p) => 'k' in p).length} avec leur club, ${pub.clubs.filter((c) => c.nb == null).length} clubs sous le seuil de ${pub.seuil}`)
 }
 
 function main() {

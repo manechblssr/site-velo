@@ -42,7 +42,7 @@ npm run test:wp         # essais complets, sur une base jetable
 Ce dépôt est public. Tout ce qu'on y envoie y reste.
 
 - Les noms, e-mails et le classeur vivent dans `prive/`, ignoré par git et jamais servi par le serveur de développement. `git push` refuse de partir si un nom de fléchard ou un fichier privé s'est glissé dans le lot (`.githooks/pre-push`, activé par `npm install`).
-- Chaque fléchard est publié sous un code tiré au hasard. Son nom n'apparaît que s'il l'a accepté, et n'est jamais écrit dans ce dépôt.
+- Chaque fléchard est publié sous un code tiré au hasard, avec son club si au moins trois personnes sous code le partagent. Son nom n'apparaît que s'il l'a accepté, et n'est jamais écrit dans ce dépôt.
 - La page construite n'accepte que ses propres scripts et n'appelle que le site du club et OpenStreetMap (règle dans `vite.config.js`). Pour ajouter une source, il faut l'y inscrire.
 - Les réponses reçues du site du club sont vérifiées avant affichage, et son HTML n'est jamais inséré tel quel.
 - Le module WordPress exige un compte et un jeton pour toute lecture ou écriture privée. Le lien d'un fléchard est à usage personnel : il est lié à son adresse, stocké sous forme d'empreinte, et se désactive après cinq adresses fausses.

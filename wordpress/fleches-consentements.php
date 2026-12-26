@@ -399,6 +399,7 @@ function fdf_construire_publication($base, $fleches, $consentements) {
 	});
 	$flechards = [];
 	$laureats = [];
+	$club_de = []; // code => club, pour les personnes sous code
 	foreach ($personnes as $p) {
 		$mes = $rides[$p['code']];
 		if (!$mes || !fdf_code_ok($p['code'])) {
@@ -418,6 +419,8 @@ function fdf_construire_publication($base, $fleches, $consentements) {
 		$i = fdf_identite_publique($p, $licence, $consentements[$p['code']] ?? null);
 		if ($i) {
 			$ligne['i'] = $i;
+		} elseif ($dernier) {
+			$club_de[$p['code']] = $dernier['club'];
 		}
 		$flechards[] = $ligne;
 		$e = fdf_express($mes, $total);
@@ -506,6 +509,17 @@ function fdf_construire_publication($base, $fleches, $consentements) {
 			$ligne += ['nb' => $a['nb'], 'km' => $a['km'], 'O' => $a['O'], 'A' => $a['A'], 'B' => $a['B'], 'saisons' => $saisons];
 		}
 		$clubs[] = $ligne;
+	}
+
+	/* club des personnes sous code : publié (par son rang dans la liste des clubs)
+	   si elles sont assez nombreuses à le partager. Seul de son club, on est reconnu. */
+	$sous_code = array_count_values($club_de);
+	$rang_club = array_flip(array_column($clubs, 'nom'));
+	foreach ($flechards as $n => $ligne) {
+		$nom = $club_de[$ligne['c']] ?? '';
+		if ($nom !== '' && $sous_code[$nom] >= FDF_SEUIL_CLUB) {
+			$flechards[$n]['k'] = $rang_club[$nom];
+		}
 	}
 
 	return [
@@ -658,14 +672,14 @@ function fdf_mail_corps($p, $lien) {
 
 L'Audax Club Parisien publie en ligne le palmarès des Flèches de France : la liste des Flèches homologuées, avec la saison et la formule de chacune.
 
-Vous y êtes déjà, mais sans votre nom : vous apparaissez sous un code tiré au hasard. Nous ne mettrons votre nom qu'avec votre accord.
+Vous y êtes déjà, mais sans votre nom : un code tiré au hasard vous remplace, avec le nom de votre club s'il compte assez de fléchards pour qu'on ne vous reconnaisse pas. Nous ne mettrons votre nom qu'avec votre accord.
 
 Pour accepter ou refuser, ouvrez votre lien personnel :
 $lien
 
 La page vous demandera l'adresse e-mail qui a reçu ce message, puis de confirmer votre nom. Vous pourrez ensuite :
 - accepter : le palmarès affiche vos nom, prénom, club, département et pays ;
-- refuser : vous restez sous votre code.
+- refuser : vous restez sous votre code, comme aujourd'hui.
 
 Votre e-mail, votre téléphone et votre adresse ne sont jamais publiés. Vous pouvez changer d'avis quand vous voulez avec le même lien, pendant un an. Si vous ne répondez pas, rien ne change : vous restez sous votre code.
 
@@ -767,6 +781,20 @@ function fdf_verifier(WP_REST_Request $q, $confirmation_requise = true) {
 	return $r;
 }
 
+/** Le club serait-il affiché à côté du code de cette personne ? */
+function fdf_club_affiche($code, $club) {
+	$pub = json_decode(fdf_publication_json(), true);
+	$k = array_search($club, array_column($pub['clubs'], 'nom'), true);
+	if ($club === '' || $k === false) {
+		return false;
+	}
+	$autres = 0;
+	foreach ($pub['flechards'] as $p) {
+		$autres += ($p['k'] ?? -1) === $k && $p['c'] !== $code ? 1 : 0;
+	}
+	return $autres + 1 >= FDF_SEUIL_CLUB;
+}
+
 function fdf_moi_out($r) {
 	$p = fdf_flechard($r['code']);
 	if (!$p) {
@@ -788,6 +816,7 @@ function fdf_moi_out($r) {
 			'nom' => $p['nom'],
 			'prenom' => $p['prenom'],
 			'club' => $club,
+			'clubSousCode' => fdf_club_affiche($r['code'], $club),
 			'dept' => $p['dept'],
 			'pays' => $p['pays'],
 			'nb' => count($mes),
@@ -1723,7 +1752,7 @@ add_shortcode('fdf_panneau', function () {
         ),
         h('p.fdf-ligne-etat', null,
           h('span.fdf-reponse.' + d.statut, null, STATUTS[d.statut] + '.'),
-          d.statut === 'valide' ? ' Le site affiche son nom, son prénom, son club, son département et son pays. ' : ' Le site affiche seulement le code. ',
+          d.statut === 'valide' ? ' Le site affiche son nom, son prénom, son club, son département et son pays. ' : ' Le site affiche son code, et son club s’il compte au moins trois fléchards sous code. ',
           h('button.fdf-lien', { type: 'button', onclick: () => { vue.qc = p.code; vue.filtre = ''; vue.page = 1; vue.ouvert = p.code; chercheC.value = p.code; ouvrir('consentements') } }, 'Voir le consentement')
         ),
         vue.identite === true
@@ -2108,7 +2137,7 @@ add_shortcode('fdf_panneau', function () {
       const mail = h('input', { type: 'email', value: d.email, placeholder: 'prenom.nom@exemple.fr', autocomplete: 'off' })
       const peutEnvoyer = mailOk(d.email) && d.statut === 'attente'
       const choix = h('div', null,
-        h('p.fdf-aide', null, 'Un accord affiche son nom, son prénom, son club, son département et son pays. Un refus garde seulement le code.'),
+        h('p.fdf-aide', null, 'Un accord affiche son nom, son prénom, son club, son département et son pays. Un refus garde le code, sans le nom.'),
         h('div.fdf-actions', null,
           d.statut !== 'valide' ? h('button.fdf-btn.fdf-prim', { type: 'button', onclick: (e) => sauver(p.code, { statut: 'valide' }, e.target) }, 'Enregistrer son accord') : null,
           d.statut !== 'refuse' ? h('button.fdf-btn', { type: 'button', onclick: (e) => sauver(p.code, { statut: 'refuse' }, e.target) }, 'Enregistrer son refus') : null,
@@ -2503,7 +2532,7 @@ add_shortcode('fdf_consentement', function () {
         h('h3', null, accord ? 'Avec votre accord, le public voit' : 'Si vous acceptez, le public verra'),
         ligne(i.nom + ' ' + i.prenom, i.club, i.dept ? 'département ' + i.dept : '', i.pays),
         h('h3', null, accord ? 'Si vous le retirez, il verra' : repondu ? 'Aujourd’hui, il voit' : 'Si vous refusez, il verra'),
-        ligne(accord ? 'Un nouveau code' : D.code),
+        ligne(accord ? 'Un nouveau code' : D.code, i.clubSousCode ? i.club : ''),
         h('div.fdf-actions', null,
           accord ? null : h('button.fdf-btn.fdf-prim', { type: 'button', onclick: repondre('valide') }, 'J’accepte, afficher mon nom'),
           D.statut === 'refuse' ? null : h('button.fdf-btn', { type: 'button', onclick: repondre('refuse') }, accord ? 'Retirer mon accord' : 'Je refuse, garder mon code')),
