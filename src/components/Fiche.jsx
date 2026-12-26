@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Badge from './Badge.jsx'
 import Icon from './Icon.jsx'
 import { makeT, pick, nomClub } from '../lib/i18n.js'
-import { fmt, fmtDate, downloadCSV, nomFormule, nomTranche } from '../lib/data.js'
+import { fmt, fmtDate, nomComplet, downloadCSV, nomFormule, nomTranche } from '../lib/data.js'
 
 /*
    Fiche palmarès d'un cycliste — tiroir latéral.
@@ -54,7 +54,7 @@ export default function Fiche({ lang, data, participant, onFleche, onClose }) {
     () =>
       homologations
         .filter((h) => h.pid === p.id)
-        .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.num ?? 0) - (b.num ?? 0))),
+        .sort((a, b) => a.annee - b.annee),
     [homologations, p.id],
   )
 
@@ -64,12 +64,10 @@ export default function Fiche({ lang, data, participant, onFleche, onClose }) {
     let km = 0
     let dplus = 0
     const fo = { O: 0, A: 0, B: 0 }
-    let medailles = 0
     for (const h of mes) {
       km += h.km || 0
       dplus += h.dplus || 0
       if (fo[h.formule] !== undefined) fo[h.formule] += 1
-      if (h.med === '1' || h.med === '2') medailles += 1
       nbDest.set(h.dest, (nbDest.get(h.dest) ?? 0) + 1)
       const cur = parDest.get(h.dest)
       if (!cur || (RANG[h.formule] ?? 0) > (RANG[cur.formule] ?? 0)) parDest.set(h.dest, h)
@@ -80,13 +78,14 @@ export default function Fiche({ lang, data, participant, onFleche, onClose }) {
       if (!parAnnee.has(h.annee)) parAnnee.set(h.annee, [])
       parAnnee.get(h.annee).push(h)
     }
-    return { km, dplus, fo, medailles, parDest, nbDest, nb: mes.length, annees, parAnnee }
+    return { km, dplus, fo, parDest, nbDest, nb: mes.length, annees, parAnnee }
   }, [mes])
 
   const manquantes = fleches.filter((f) => !s.parDest.has(f.id))
-  const laComplete = defis.complete.find((c) => c.id === p.id)
-  const express = defis.express?.find?.((c) => c.id === p.id)
-  const initiales = `${(p.prenom || '?')[0]}${(p.nom || '')[0]}`.toUpperCase()
+  const laComplete = p.complete
+  const express = defis.express.find((e) => e.c === p.id)
+  /* un code garde ses deux lettres, un nom donne ses initiales */
+  const initiales = (p.anonyme ? p.code : nomComplet(p).split(/[\s-]+/).reverse().map((w) => w[0]).join('')).slice(0, 2).toUpperCase()
   const maxFo = Math.max(1, s.fo.O, s.fo.A, s.fo.B)
 
   /* modale : focus piégé, Escape, défilement de fond suspendu */
@@ -122,16 +121,13 @@ export default function Fiche({ lang, data, participant, onFleche, onClose }) {
 
   const exportCSV = () =>
     downloadCSV(
-      `palmares-${p.nom}-${p.prenom}.csv`,
+      `palmares-${nomComplet(p).replace(/\s+/g, '-')}.csv`,
       [
-        { label: L('Date', 'Date'), value: (h) => h.date },
-        { label: L("N° d'homologation", 'Record no.'), value: (h) => h.num },
-        { label: L('Millésime', 'Season'), value: (h) => h.annee },
+        { label: L('Saison', 'Season'), value: (h) => h.annee },
         { label: L('Flèche', 'Flèche'), value: (h) => h.dest },
         { label: L('Distance (km)', 'Distance (km)'), value: (h) => h.km },
         { label: L('D+ (m)', 'Elevation gain (m)'), value: (h) => h.dplus },
         { label: L('Formule', 'Formula'), value: (h) => h.formule },
-        { label: L('Club', 'Club'), value: (h) => h.club },
       ],
       mes,
     )
@@ -169,7 +165,7 @@ export default function Fiche({ lang, data, participant, onFleche, onClose }) {
                 {p.premiereAnnee ? L(` depuis ${p.premiereAnnee}`, ` since ${p.premiereAnnee}`) : ''}
               </p>
               <h2 id="fiche-titre" className="fx-nom">
-                {p.prenom} <span>{p.nom}</span>
+                {p.prenom ? <>{p.prenom} <span>{p.nom}</span></> : <span>{p.nom}</span>}
               </h2>
               <div className="fx-tags">
                 {laComplete && (
@@ -180,12 +176,6 @@ export default function Fiche({ lang, data, participant, onFleche, onClose }) {
                 {express && (
                   <span className="fx-tag fx-tag--or">
                     <Icon name="zap" size={13} /> {L('Complète express', 'Express Complete')} {express.annee}
-                  </span>
-                )}
-                {s.medailles > 0 && (
-                  <span className="fx-tag">
-                    <Icon name="award" size={13} /> {s.medailles}{' '}
-                    {s.medailles > 1 ? L('médailles', 'medals') : L('médaille', 'medal')}
                   </span>
                 )}
                 {s.nb === 1 && (
@@ -199,14 +189,16 @@ export default function Fiche({ lang, data, participant, onFleche, onClose }) {
           </div>
 
           <ul className="fx-infos">
-            <li>
-              <Icon name="building" size={15} />
-              <span>{nomClub(p.club, lang) || t('f.none')}</span>
-            </li>
-            {(p.fede || p.code) && (
+            {p.anonyme && (
               <li>
-                <Icon name="hash" size={15} />
-                <span>{[p.fede, p.code].filter(Boolean).join(' · ')}</span>
+                <Icon name="eye-off" size={15} />
+                <span>{L('Fléchard anonyme : son nom reste masqué tant qu’il n’a pas donné son accord.', 'Anonymous rider: the name stays hidden until they give their consent.')}</span>
+              </li>
+            )}
+            {p.club && (
+              <li>
+                <Icon name="building" size={15} />
+                <span>{[nomClub(p.club, lang), p.fede].filter(Boolean).join(' · ')}</span>
               </li>
             )}
             {p.tranche && nomTranche(p.tranche, lang) && (
@@ -226,17 +218,9 @@ export default function Fiche({ lang, data, participant, onFleche, onClose }) {
                 </b>
               </p>
               <p className="fx-express__d">
-                {express.mode === 'dates'
-                  ? L(
-                      `Du ${fmtDate(express.debut)} au ${fmtDate(express.fin)}, soit ${express.jours} jours`,
-                      `From ${fmtDate(express.debut)} to ${fmtDate(express.fin)}, ${express.jours} days`,
-                    )
-                  : L(
-                      `Sur la saison ${express.annee} (du ${fmtDate(express.saisonDebut)} au ${fmtDate(express.saisonFin)} ; dates exactes non connues)`,
-                      `Within the ${express.annee} season (${fmtDate(express.saisonDebut)} to ${fmtDate(express.saisonFin)}; exact dates unknown)`,
-                    )}
-                {' · '}
-                {fmt(express.km)} km.
+                {express.jours
+                  ? L(`Bouclée en ${express.jours} jours, saison ${express.annee}.`, `Completed in ${express.jours} days, ${express.annee} season.`)
+                  : L(`Dans la seule saison ${express.annee}.`, `Within the ${express.annee} season alone.`)}
               </p>
             </div>
           )}
@@ -394,7 +378,7 @@ export default function Fiche({ lang, data, participant, onFleche, onClose }) {
                     </p>
                     <ul>
                       {liste.map((h, i) => (
-                        <li key={`${h.date}-${h.num}-${i}`} className={`fx-ev fx-ev--${h.formule}`}>
+                        <li key={`${h.dest}-${i}`} className={`fx-ev fx-ev--${h.formule}`}>
                           <span className="fx-ev__dot" aria-hidden="true" />
                           <div className="fx-ev__main">
                             <button type="button" className="fx-ev__nom" onClick={() => onFleche(h.dest)}>
@@ -403,17 +387,10 @@ export default function Fiche({ lang, data, participant, onFleche, onClose }) {
                             <span className="fx-ev__meta">
                               <Icon name="ruler" size={12} /> {fmt(h.km)} km
                               <Icon name="mountain" size={12} /> {fmt(h.dplus)} m
-                              {h.num != null && (
-                                <>
-                                  <Icon name="hash" size={12} /> {h.num}
-                                </>
-                              )}
                             </span>
                           </div>
                           <div className="fx-ev__side">
                             <Badge code={h.formule} />
-                            {h.grp ? <span className="fx-ev__grp">{L('groupée', 'group')}</span> : null}
-                            <time dateTime={h.date}>{fmtDate(h.date)}</time>
                           </div>
                         </li>
                       ))}
@@ -427,8 +404,8 @@ export default function Fiche({ lang, data, participant, onFleche, onClose }) {
           <p className="fx-foot">
             <Icon name="info" size={13} />{' '}
             {L(
-              `Première flèche : ${fmtDate(p.premiere)} · dernière participation : ${fmtDate(p.derniere)} · base du ${fmtDate(meta.build)}.`,
-              `First Flèche: ${fmtDate(p.premiere)} · last ride: ${fmtDate(p.derniere)} · data as of ${fmtDate(meta.build)}.`,
+              `Homologations enregistrées depuis 1997. Base du ${fmtDate(meta.build)}.`,
+              `Validated rides recorded since 1997. Data as of ${fmtDate(meta.build)}.`,
             )}
           </p>
         </div>

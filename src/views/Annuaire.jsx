@@ -4,11 +4,10 @@ import Fiche from '../components/Fiche.jsx'
 import Badge from '../components/Badge.jsx'
 import Icon from '../components/Icon.jsx'
 import { makeT, pick, nomClub } from '../lib/i18n.js'
-import { fmt, norm, downloadCSV, TRANCHES } from '../lib/data.js'
+import { fmt, norm, nomComplet, downloadCSV, TRANCHES } from '../lib/data.js'
 import { useRoute } from '../lib/store.jsx'
 
 const PAR_PAGE = 25
-const RANG = { O: 3, A: 2, B: 1 }
 
 const VIDE = {
   annee: '',
@@ -32,7 +31,7 @@ export default function Annuaire({ lang, data, routeParam }) {
   const t = makeT(lang)
   const L = pick(lang)
   const [, go] = useRoute()
-  const { participants, homologations, fleches, clubs, meta } = data
+  const { participants, homologations, fleches, meta } = data
 
   const [q, setQ] = useState('')
   const [f, setF] = useState(VIDE)
@@ -48,8 +47,7 @@ export default function Annuaire({ lang, data, routeParam }) {
     if (p.has('q')) setQ(p.get('q'))
     if (p.has('fleche')) setF((v) => ({ ...v, fleche: p.get('fleche') }))
     if (p.has('pid')) {
-      const id = Number(p.get('pid'))
-      const pers = participants.find((x) => x.id === id)
+      const pers = participants.find((x) => x.id === p.get('pid'))
       if (pers) setOuvert(pers)
     }
     if (p.has('club')) setF((v) => ({ ...v, club: p.get('club') }))
@@ -65,9 +63,14 @@ export default function Annuaire({ lang, data, routeParam }) {
     const fedes = [...new Set(participants.map((p) => p.fede).filter(Boolean))].sort()
     const depts = [...new Set(participants.map((p) => p.dept).filter(Boolean))].sort()
     const pays = [...new Set(participants.map((p) => p.pays).filter(Boolean))].sort()
-    const clubNames = [...new Set(clubs.map((c) => c.nom))].sort()
-    return { annees, fedes, depts, pays, clubNames }
-  }, [homologations, participants, clubs])
+    const clubNames = [...new Set(participants.map((p) => p.club).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'))
+    const tranches = TRANCHES.filter((x) => participants.some((p) => p.tranche === x.code))
+    return { annees, fedes, depts, pays, tranches, clubNames }
+  }, [homologations, participants])
+
+  /* Club, fédération, département, pays, âge : connus seulement des personnes
+     qui ont accepté de les montrer. Sans personne, pas de filtre ni de colonne. */
+  const avecClub = options.clubNames.length > 0
 
   const liste = useMemo(() => {
     const qq = norm(q)
@@ -94,8 +97,8 @@ export default function Annuaire({ lang, data, routeParam }) {
       a.dplus += h.dplus || 0
       a.dests.add(h.dest)
       if (a[h.formule] !== undefined) a[h.formule] += 1
-      if (!a.premiere || h.date < a.premiere) a.premiere = h.date
-      if (!a.derniere || h.date > a.derniere) a.derniere = h.date
+      if (!a.premiere || h.annee < a.premiere) a.premiere = h.annee
+      if (!a.derniere || h.annee > a.derniere) a.derniere = h.annee
     }
 
     // 3. filtres portant sur la personne
@@ -106,7 +109,7 @@ export default function Annuaire({ lang, data, routeParam }) {
       if (f.sexe && p.sexe !== f.sexe) continue
       if (f.tranche && p.tranche !== f.tranche) continue
       if (f.club && norm(p.club) !== norm(f.club)) continue
-      if (f.fede && (p.fede || '(vide)') !== f.fede) continue
+      if (f.fede && p.fede !== f.fede) continue
       if (f.dept && p.dept !== f.dept) continue
       if (f.pays && p.pays !== f.pays) continue
       if (f.complete && !p.complete) continue
@@ -130,7 +133,7 @@ export default function Annuaire({ lang, data, routeParam }) {
       km: (x, y) => y.a.km - x.a.km,
       nom: parNom,
       club: (x, y) => txt(nomClub(x.p.club, lang), nomClub(y.p.club, lang)),
-      recent: (x, y) => (y.a.derniere || '').localeCompare(x.a.derniere || ''),
+      recent: (x, y) => y.a.derniere - x.a.derniere,
       distinctes: (x, y) => y.a.dests.size - x.a.dests.size,
     }[tri]
     out.sort((x, y) => {
@@ -194,15 +197,9 @@ export default function Annuaire({ lang, data, routeParam }) {
       'annuaire-fleches-de-france.csv',
       [
         { label: L('Rang (flèches)', 'Rank (Flèches)'), value: (x) => rangs.get(x.a.nb) },
-        { label: L('Nom', 'Last name'), value: (x) => x.p.nom },
-        { label: L('Prénom', 'First name'), value: (x) => x.p.prenom },
+        { label: L('Fléchard', 'Rider'), value: (x) => nomComplet(x.p) },
         { label: L('Sexe', 'Gender'), value: (x) => x.p.sexe },
-        { label: L('Club', 'Club'), value: (x) => x.p.club },
-        { label: L('Code club', 'Club code'), value: (x) => x.p.code },
-        { label: L('Fédération', 'Federation'), value: (x) => x.p.fede },
-        { label: L('Département', 'Department'), value: (x) => x.p.dept },
-        { label: L('Pays', 'Country'), value: (x) => x.p.pays },
-        { label: L('Tranche âge', 'Age band'), value: (x) => x.p.tranche },
+        ...(avecClub ? [{ label: L('Club', 'Club'), value: (x) => x.p.club }] : []),
         { label: L('Homologations', 'Validated rides'), value: (x) => x.a.nb },
         { label: L('Flèches distinctes', 'Distinct Flèches'), value: (x) => x.a.dests.size },
         { label: 'Km', value: (x) => x.a.km },
@@ -210,8 +207,8 @@ export default function Annuaire({ lang, data, routeParam }) {
         { label: L('Or', 'Gold'), value: (x) => x.a.O },
         { label: L('Argent', 'Silver'), value: (x) => x.a.A },
         { label: 'Bronze', value: (x) => x.a.B },
-        { label: L('Première flèche', 'First Flèche'), value: (x) => x.a.premiere },
-        { label: L('Dernière flèche', 'Last Flèche'), value: (x) => x.a.derniere },
+        { label: L('Première saison', 'First season'), value: (x) => x.a.premiere },
+        { label: L('Dernière saison', 'Last season'), value: (x) => x.a.derniere },
       ],
       liste,
     )
@@ -248,7 +245,7 @@ export default function Annuaire({ lang, data, routeParam }) {
               id="an-q"
               type="search"
               value={q}
-              placeholder="Dupont, Audax Club Parisien, 1234…"
+              placeholder={L('Un code (KR-482), un nom…', 'A code (KR-482), a name…')}
               onChange={(e) => setQ(e.target.value)}
             />
           </div>
@@ -265,7 +262,7 @@ export default function Annuaire({ lang, data, routeParam }) {
             </select>
           </div>
 
-          <div className="toolbar__field">
+          {avecClub && <div className="toolbar__field">
             <label htmlFor="an-club"><Icon name="building" size={13} /> {t('f.club')}</label>
             <input
               id="an-club"
@@ -279,7 +276,7 @@ export default function Annuaire({ lang, data, routeParam }) {
                 <option key={c} value={c} />
               ))}
             </datalist>
-          </div>
+          </div>}
 
           <div className="toolbar__field">
             <label htmlFor="an-formule"><Icon name="medal" size={13} /> {t('f.formule')}</label>
@@ -313,7 +310,7 @@ export default function Annuaire({ lang, data, routeParam }) {
             role="group"
             aria-label={t('f.advanced')}
           >
-            <div className="toolbar__field">
+            {options.fedes.length > 0 && <div className="toolbar__field">
               <label htmlFor="an-fede"><Icon name="landmark" size={13} /> {t('f.fede')}</label>
               <select id="an-fede" value={f.fede} onChange={(e) => set('fede', e.target.value)}>
                 <option value="">{t('f.all')}</option>
@@ -322,9 +319,8 @@ export default function Annuaire({ lang, data, routeParam }) {
                     {x}
                   </option>
                 ))}
-                <option value="(vide)">{L('Sans licence', 'No licence')}</option>
               </select>
-            </div>
+            </div>}
 
             <div className="toolbar__field">
               <label htmlFor="an-fleche"><Icon name="route" size={13} /> {t('f.fleche')}</label>
@@ -347,7 +343,7 @@ export default function Annuaire({ lang, data, routeParam }) {
               </select>
             </div>
 
-            <div className="toolbar__field">
+            {options.tranches.length > 0 && <div className="toolbar__field">
               <label htmlFor="an-tranche"><Icon name="users" size={13} /> {t('f.age')}</label>
               <select
                 id="an-tranche"
@@ -355,15 +351,15 @@ export default function Annuaire({ lang, data, routeParam }) {
                 onChange={(e) => set('tranche', e.target.value)}
               >
                 <option value="">{t('f.all')}</option>
-                {TRANCHES.map((x) => (
+                {options.tranches.map((x) => (
                   <option key={x.code} value={x.code}>
                     {L(x.nom, x.en)}
                   </option>
                 ))}
               </select>
-            </div>
+            </div>}
 
-            <div className="toolbar__field">
+            {options.depts.length > 0 && <div className="toolbar__field">
               <label htmlFor="an-dept"><Icon name="map-pin" size={13} /> {t('f.dept')}</label>
               <select id="an-dept" value={f.dept} onChange={(e) => set('dept', e.target.value)}>
                 <option value="">{t('f.all')}</option>
@@ -373,9 +369,9 @@ export default function Annuaire({ lang, data, routeParam }) {
                   </option>
                 ))}
               </select>
-            </div>
+            </div>}
 
-            <div className="toolbar__field">
+            {options.pays.length > 0 && <div className="toolbar__field">
               <label htmlFor="an-pays"><Icon name="globe" size={13} /> {t('f.pays')}</label>
               <select id="an-pays" value={f.pays} onChange={(e) => set('pays', e.target.value)}>
                 <option value="">{t('f.all')}</option>
@@ -385,7 +381,7 @@ export default function Annuaire({ lang, data, routeParam }) {
                   </option>
                 ))}
               </select>
-            </div>
+            </div>}
 
             <div className="toolbar__field toolbar__field--sort">
               <label htmlFor="an-tri"><Icon name="list" size={13} /> {t('f.sort')}</label>
@@ -398,11 +394,11 @@ export default function Annuaire({ lang, data, routeParam }) {
                 }}
               >
                 <option value="nb">{L('Nombre de flèches', 'Number of Flèches')}</option>
-                <option value="club">{L('Club (A → Z)', 'Club (A → Z)')}</option>
+                {avecClub && <option value="club">{L('Club (A → Z)', 'Club (A → Z)')}</option>}
                 <option value="distinctes">{L('Flèches distinctes', 'Distinct Flèches')}</option>
                 <option value="km">{L('Kilomètres', 'Kilometres')}</option>
                 <option value="recent">{L('Dernière participation', 'Most recent ride')}</option>
-                <option value="nom">{L('Nom (A → Z)', 'Name (A → Z)')}</option>
+                <option value="nom">{L('Fléchard (A → Z)', 'Rider (A → Z)')}</option>
               </select>
             </div>
 
@@ -463,7 +459,7 @@ export default function Annuaire({ lang, data, routeParam }) {
                     {L('Rang', 'Rank')}
                   </th>
                   {enTete('nom', t('t.name'), 'th-click--left')}
-                  {enTete('club', t('t.club'), 'th-click--left')}
+                  {avecClub && enTete('club', t('t.club'), 'th-click--left')}
                   {enTete('nb', t('t.nb'), 'num')}
                   <th scope="col" className="num">
                     {L('Distinctes', 'Distinct')}
@@ -484,13 +480,15 @@ export default function Annuaire({ lang, data, routeParam }) {
                         className="row-link"
                         onClick={() => setOuvert(p)}
                       >
-                        {p.nom} {p.prenom}
+                        {nomComplet(p)}
                       </button>
                       {p.complete && (
                         <span className="chip chip--actif chip--sous">{t('f.complete')}</span>
                       )}
                     </th>
-                    <td className={tri === 'club' ? 'is-sorted' : ''} data-label={t('t.club')}>{nomClub(p.club, lang) || '—'}</td>
+                    {avecClub && (
+                      <td className={tri === 'club' ? 'is-sorted' : ''} data-label={t('t.club')}>{nomClub(p.club, lang) || '—'}</td>
+                    )}
                     <td className={`num${tri === 'nb' ? ' is-sorted' : ''}`} data-label={t('t.nb')}>
                       <b className="nb-dist">{a.nb}</b>
                     </td>
@@ -512,7 +510,7 @@ export default function Annuaire({ lang, data, routeParam }) {
                       <button
                         type="button"
                         className="btn btn--secondary btn--sm"
-                        aria-label={`${t('t.view')} — ${p.nom} ${p.prenom}`}
+                        aria-label={`${t('t.view')} : ${nomComplet(p)}`}
                         onClick={() => setOuvert(p)}
                       >
                         <Icon name="user" size={15} /> {t('t.viewShort')}

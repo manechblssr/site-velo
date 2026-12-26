@@ -1,16 +1,21 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
-import { loadAll, buildIndex } from './data.js'
+import { loadAll, chargerDirect, buildIndex } from './data.js'
 
 const DataCtx = createContext(null)
 
-/** Charge les 8 JSON une seule fois et les met à disposition de toutes les vues. */
+/** Affiche le palmarès embarqué, puis le remplace par celui du club dès qu'il répond. */
 export function DataProvider({ children }) {
   const [state, setState] = useState({ status: 'loading', data: null, error: null })
 
   useEffect(() => {
     let alive = true
     loadAll()
-      .then((data) => alive && setState({ status: 'ready', data, error: null }))
+      .then((data) => {
+        if (!alive) return null
+        setState({ status: 'ready', data, error: null })
+        return chargerDirect()
+      })
+      .then((direct) => alive && direct && setState({ status: 'ready', data: direct, error: null }))
       .catch((error) => alive && setState({ status: 'error', data: null, error }))
     return () => {
       alive = false

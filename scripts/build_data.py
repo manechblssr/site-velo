@@ -1,9 +1,15 @@
 """
 build_data.py — parse « Tableau de Bord Flèches.xlsx » et génère les JSON normalisés
-du site local « Flèches de France » (Audax Club Parisien) dans public/data/.
+du site « Flèches de France » (Audax Club Parisien) dans prive/donnees/.
 
-Usage :
-    python scripts/build_data.py            # génère public/data/*.json
+ATTENTION : ces fichiers contiennent les noms, clubs et dates réels. Ils restent
+dans prive/ (ignoré par git) et ne doivent jamais aller dans public/. La version
+publiable, sans aucune identité, est fabriquée ensuite par scripts/publier.mjs :
+
+    npm run data                            # enchaîne les deux étapes
+
+Usage direct :
+    python scripts/build_data.py            # génère prive/donnees/*.json
     python scripts/build_data.py --verify   # affiche le bilan volumétrique
 
 Colonnes du journal DATA (46) décodées — voir rapport/audit_xlsx.txt :
@@ -31,7 +37,7 @@ import openpyxl
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 XLSX = os.path.join(ROOT, "Tableau de Bord Flèches.xlsx")
 CALC = os.path.join(ROOT, "public", "assets", "Calculateur-fleches-v2.3.xlsx")
-OUT = os.path.join(ROOT, "public", "data")
+OUT = os.path.join(ROOT, "prive", "donnees")
 
 if hasattr(sys.stdout, "buffer"):
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
@@ -651,6 +657,7 @@ def main():
             x["catAge"] = age_band(x["ageF"]) if x["ageF"] is not None else ""
         participants.append({
             "id": p["id"], "nom": p["nom"], "prenom": p["prenom"], "sexe": p["sexe"],
+            "naissance": rows[0]["naissance"],
             "pays": p["pays"], "dept": p["dept"],
             "code": p["code"], "club": p["club"], "fede": p["fede"],
             "age": age, "tranche": tranche,
@@ -678,7 +685,7 @@ def main():
             "date": r["date"], "formule": r["formule"], "km": r["km"], "dplus": r["dplus"],
             "med": r["medaille"], "grp": 1 if r["groupee"] == "x" else 0,
             "age": r["ageF"], "cat": r["catAge"], "opf": round(r["opf"], 4) if isinstance(r["opf"], float) else r["opf"],
-            "dept": r["dept"], "club": r["club"], "fede": r["fede"],
+            "dept": r["dept"], "club": r["club"], "code": r["code"], "fede": r["fede"],
         })
 
     # FLÈCHES (20)

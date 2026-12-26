@@ -1,216 +1,179 @@
-/* Chargement et exploration des JSON produits par scripts/build_data.py.
-   Tout est servi depuis ./public/data : aucune requête réseau externe. */
+/* Données du palmarès.
+
+   Le site lit deux fichiers fabriqués par scripts/publier.mjs :
+   - fleches.json   : le référentiel des 20 Flèches ;
+   - palmares.json  : les palmarès, chaque fléchard sous son code XX-000.
+   Aucun nom, club ni date n'y figure. Les personnes qui ont donné leur accord
+   arrivent en direct du WordPress du club (chargerDirect), avec les ajouts
+   faits dans le panneau ; s'il ne répond pas, le fichier du site suffit. */
 
 const BASE = new URL('data/', document.baseURI)
 
-const cache = new Map()
+export const DIRECT = import.meta.env.DEV
+  ? '/wp-json/fdf/v1/public'
+  : 'https://www.audax-club-parisien.com/wp-json/fdf/v1/public'
 
-export function loadJSON(file) {
-  if (!cache.has(file)) {
-    cache.set(
-      file,
-      fetch(new URL(file, BASE))
-        .then((r) => {
-          if (!r.ok) throw new Error(`${file} : HTTP ${r.status}`)
-          return r.json()
-        })
-        .catch((e) => {
-          cache.delete(file)
-          throw e
-        }),
-    )
-  }
-  return cache.get(file)
+const FORMAT = 1
+
+async function lireJSON(url, options) {
+  const r = await fetch(url, options)
+  if (!r.ok) throw new Error(`${url} : HTTP ${r.status}`)
+  return r.json()
 }
 
-/** Toutes les tables nécessaires aux vues, chargées une seule fois. */
-export function loadAll() {
-  return Promise.all([
-    loadJSON('index.json'),
-    loadJSON('fleches.json'),
-    loadJSON('participants.json'),
-    loadJSON('homologations.json'),
-    loadJSON('clubs.json'),
-    loadJSON('stats.json'),
-    loadJSON('defis.json'),
-    loadJSON('departements.json'),
-  ]).then(
-    ([index, fleches, participants, homologations, clubs, stats, defis, departements]) => {
-      normaliserDestinations(fleches.fleches, participants.rows, homologations.rows)
-      licenceDerniere(participants.rows, homologations.rows, defis)
-      const express = calculerExpress(participants.rows, fleches.fleches, homologations.rows)
-      defis.express = express.laureats
-      defis.expressAVerifier = express.aVerifier
-      return {
-      meta: index.meta,
-      fleches: fleches.fleches,
-      participants: participants.rows,
-      homologations: homologations.rows,
-      clubs: clubs.rows,
-      stats,
-      defis,
-      departements: departements.rows,
-      }
-    },
+let referentiel = null
+
+/** Le référentiel et le palmarès embarqués dans le site. */
+export async function loadAll() {
+  const [ref, pub] = await Promise.all([
+    lireJSON(new URL('fleches.json', BASE)),
+    lireJSON(new URL('palmares.json', BASE)),
+  ])
+  referentiel = ref.fleches
+  return deplier(pub, referentiel)
+}
+
+/** Le palmarès à jour, tel que le club le publie ; null s'il est injoignable. */
+export async function chargerDirect() {
+  const stop = new AbortController()
+  const minuterie = setTimeout(() => stop.abort(), 8000)
+  try {
+    const pub = await lireJSON(DIRECT, { signal: stop.signal, credentials: 'omit', referrerPolicy: 'no-referrer' })
+    if (!publicationValide(pub)) return null
+    return deplier(pub, referentiel)
+  } catch {
+    return null
+  } finally {
+    clearTimeout(minuterie)
+  }
+}
+
+/* La réponse vient d'un autre site : on n'affiche que ce qui a exactement la
+   forme attendue. */
+const CODE = /^[A-HJ-NP-Z]{2}-[0-9]{3}$/
+const court = (v, n = 80) => v === undefined || (typeof v === 'string' && v.length <= n)
+function publicationValide(p) {
+  if (p?.format !== FORMAT || !Array.isArray(p.fleches) || !Array.isArray(p.flechards) || !Array.isArray(p.clubs)) return false
+  if (!p.flechards.length || p.fleches.length !== referentiel.length) return false
+  if (!referentiel.every((f, i) => p.fleches[i] === f.id)) return false
+  return p.flechards.every(
+    (x) =>
+      CODE.test(x.c) &&
+      Array.isArray(x.f) &&
+      x.f.every((r) => Number.isInteger(r[0]) && referentiel[r[1]] && 'OAB'.includes(r[2])) &&
+      (!x.i || Object.values(x.i).every((v) => court(v))),
   )
 }
 
-/* Le classeur source nomme parfois une destination autrement que le
-   référentiel (« LE MONT SAINT MICHEL » contre « MONT ST MICHEL ») : sans
-   cet alignement, la flèche n'apparaissait jamais validée dans les fiches,
-   la carte d'un participant ni le filtre par flèche de l'annuaire. */
-const ALIAS_DEST = { 'LE MONT SAINT MICHEL': 'MONT ST MICHEL', 'MONT SAINT MICHEL': 'MONT ST MICHEL' }
+/** Fichier compact → tables utilisées par les vues. */
+export function deplier(pub, ref) {
+  const participants = []
+  const homologations = []
+  const saisons = new Map()
+  const parFleche = ref.map(() => ({ total: 0, O: 0, A: 0, B: 0, participants: 0 }))
 
-function normaliserDestinations(fleches, participants, homologations) {
-  const ids = new Set(fleches.map((f) => f.id))
-  const canon = (d) => (ids.has(d) ? d : (ALIAS_DEST[d] ?? d))
-  for (const h of homologations) h.dest = canon(h.dest)
-  for (const p of participants) if (Array.isArray(p.dests)) p.dests = [...new Set(p.dests.map(canon))]
-}
-
-/* Club et fédération d'un participant = ceux de sa DERNIÈRE homologation
-   (date de réalisation, puis n° d'homologation), et non la dernière valeur
-   lue dans le classeur, qui n'est pas dans l'ordre chronologique. Les
-   listes des défis reprennent la même licence. */
-function licenceDerniere(participants, homologations, defis) {
-  const cle = (h) => `${h.date || `${h.annee}-12-31`}|${String(h.num ?? 0).padStart(6, '0')}`
-  const dernier = new Map()
-  for (const h of homologations) {
-    if (!h.club) continue
-    const cur = dernier.get(h.pid)
-    if (!cur || cle(h) > cle(cur)) dernier.set(h.pid, h)
-  }
-  const byId = new Map()
-  for (const p of participants) {
-    byId.set(p.id, p)
-    const h = dernier.get(p.id)
-    if (!h) continue
-    p.club = h.club
-    if (h.fede) p.fede = h.fede
-  }
-  for (const liste of [defis.complete ?? [], defis.express ?? []]) {
-    for (const c of liste) {
-      const p = byId.get(c.id)
-      if (p) c.club = p.club
+  for (const x of pub.flechards) {
+    const i = x.i ?? {}
+    const p = {
+      id: x.c,
+      code: x.c,
+      anonyme: !x.i,
+      nom: i.nom ?? x.c,
+      prenom: i.prenom ?? '',
+      sexe: x.s,
+      club: i.club ?? '',
+      fede: i.fede ?? '',
+      dept: i.dept ?? '',
+      pays: i.pays ?? '',
+      tranche: i.tranche ?? '',
+      nb: x.f.length,
+      km: 0,
+      dplus: 0,
+      O: 0,
+      A: 0,
+      B: 0,
+      premiereAnnee: Infinity,
+      derniereAnnee: 0,
     }
-  }
-}
-
-/* La Complète express
-   Défi : les 20 Flèches homologuées en 12 mois au plus. Le calcul est fait
-   sur tout le journal, cycliste par cycliste, et ne dépend plus de la liste
-   du classeur :
-   - dates connues (depuis 2022) : fenêtre glissante de 12 mois — de la
-     première Flèche à la 20e destination distincte, la plus courte trouvée ;
-   - éditions anciennes (seule l'année est connue) : les 20 destinations
-     dans un même millésime, qui couvre une année des Flèches (art. 3 :
-     du 1er octobre au 30 septembre) ;
-   - 20 destinations réparties sur deux millésimes consécutifs sans dates :
-     impossible de savoir si cela tient en 12 mois, le cas est signalé
-     « à vérifier » sans être compté. */
-
-const datePrecise = (h) => Boolean(h.date) && !h.date.endsWith('-01-01')
-
-function plus12Mois(iso) {
-  const [y, m, d] = iso.split('-').map(Number)
-  const fin = new Date(Date.UTC(y + 1, m - 1, d))
-  // 29 février + 1 an → 28 février
-  if (fin.getUTCMonth() !== m - 1) fin.setUTCDate(0)
-  return fin.toISOString().slice(0, 10)
-}
-
-const jours = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000)
-
-function calculerExpress(participants, fleches, homologations) {
-  const total = fleches.length
-  const ids = new Set(fleches.map((f) => f.id))
-  const parPid = new Map()
-  for (const h of homologations) {
-    if (!ids.has(h.dest)) continue
-    let a = parPid.get(h.pid)
-    if (!a) parPid.set(h.pid, (a = []))
-    a.push(h)
-  }
-
-  const laureats = []
-  const aVerifier = []
-  for (const p of participants) {
-    const mes = parPid.get(p.id)
-    if (!mes || new Set(mes.map((h) => h.dest)).size < total) continue
-    const ident = { id: p.id, nom: `${p.nom} ${p.prenom}`, sexe: p.sexe, club: p.club }
-
-    // 1. fenêtre glissante de 12 mois sur les dates connues
-    const precises = mes.filter(datePrecise).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
-    let best = null
-    for (let i = 0; i < precises.length; i++) {
-      const debut = precises[i].date
-      const limite = plus12Mois(debut)
-      const vues = new Set()
-      for (let j = i; j < precises.length && precises[j].date < limite; j++) {
-        vues.add(precises[j].dest)
-        if (vues.size === total) {
-          const fin = precises[j].date
-          if (!best || jours(debut, fin) < jours(best.debut, best.fin)) best = { debut, fin }
-          break
-        }
+    const dests = new Set()
+    for (const [annee, n, formule] of x.f) {
+      const f = ref[n]
+      const km = f.hist.km
+      const dplus = f.hist.dplus
+      homologations.push({ pid: x.c, annee, dest: f.id, formule, km, dplus })
+      p.km += km
+      p.dplus += dplus
+      p[formule] += 1
+      if (!dests.has(f.id)) {
+        dests.add(f.id)
+        parFleche[n].participants += 1
       }
+      parFleche[n].total += 1
+      parFleche[n][formule] += 1
+      if (annee < p.premiereAnnee) p.premiereAnnee = annee
+      if (annee > p.derniereAnnee) p.derniereAnnee = annee
+      let s = saisons.get(annee)
+      if (!s) saisons.set(annee, (s = { annee, nb: 0, km: 0, O: 0, A: 0, B: 0, nouveaux: 0, F: new Set(), H: new Set() }))
+      s.nb += 1
+      s.km += km
+      s[formule] += 1
+      s[x.s].add(x.c)
     }
-    if (best) {
-      const dans = precises.filter((h) => h.date >= best.debut && h.date <= best.fin)
-      laureats.push({
-        ...ident,
-        mode: 'dates',
-        debut: best.debut,
-        fin: best.fin,
-        jours: jours(best.debut, best.fin),
-        annee: Number(best.fin.slice(0, 4)),
-        nb: dans.length,
-        nbDest: new Set(dans.map((h) => h.dest)).size,
-        km: dans.reduce((a, h) => a + (h.km || 0), 0),
-      })
-      continue
-    }
-
-    // 2. éditions anciennes : un millésime complet
-    const parAn = new Map()
-    for (const h of mes) {
-      let s = parAn.get(h.annee)
-      if (!s) parAn.set(h.annee, (s = []))
-      s.push(h)
-    }
-    const saison = [...parAn.entries()]
-      .filter(([, hs]) => new Set(hs.map((h) => h.dest)).size >= total)
-      .sort((a, b) => a[0] - b[0])[0]
-    if (saison) {
-      const [annee, hs] = saison
-      laureats.push({
-        ...ident,
-        mode: 'saison',
-        annee,
-        saisonDebut: `${annee - 1}-10-01`,
-        saisonFin: `${annee}-09-30`,
-        nb: hs.length,
-        nbDest: new Set(hs.map((h) => h.dest)).size,
-        km: hs.reduce((a, h) => a + (h.km || 0), 0),
-      })
-      continue
-    }
-
-    // 3. deux millésimes consécutifs sans dates : à vérifier
-    for (const [annee, hs] of parAn) {
-      const suiv = parAn.get(annee + 1)
-      if (!suiv) continue
-      const tout = [...hs, ...suiv]
-      if (tout.some(datePrecise)) continue
-      if (new Set(tout.map((h) => h.dest)).size >= total) {
-        aVerifier.push({ ...ident, annees: [annee, annee + 1] })
-        break
-      }
-    }
+    p.dests = [...dests]
+    p.distinctes = dests.size
+    p.complete = dests.size >= ref.length
+    if (saisons.has(p.premiereAnnee)) saisons.get(p.premiereAnnee).nouveaux += 1
+    participants.push(p)
   }
-  laureats.sort((a, b) => (a.debut || `${a.annee}`).localeCompare(b.debut || `${b.annee}`))
-  return { laureats, aVerifier }
+
+  const annees = [...saisons.values()]
+    .sort((a, b) => a.annee - b.annee)
+    .map(({ F, H, ...s }) => ({ ...s, femmes: F.size, hommes: H.size, participants: F.size + H.size }))
+
+  const byId = new Map(participants.map((p) => [p.id, p]))
+  const clubs = pub.clubs.map((c) => ({
+    nom: c.nom,
+    code: c.code,
+    participants: c.membres,
+    masque: c.nb === undefined,
+    nb: c.nb ?? null,
+    km: c.km ?? null,
+    O: c.O ?? null,
+    A: c.A ?? null,
+    B: c.B ?? null,
+    saisons: (c.saisons ?? []).map(([annee, nb, km]) => ({ annee, nb: nb ?? null, km: km ?? null })),
+  }))
+  for (const [cle, rang] of [['km', 'rangKm'], ['nb', 'rangNb']]) {
+    ;[...clubs].filter((c) => !c.masque).sort((a, b) => b[cle] - a[cle]).forEach((c, i) => {
+      c[rang] = i + 1
+    })
+  }
+
+  return {
+    meta: {
+      build: pub.maj,
+      homologations: homologations.length,
+      participants: participants.length,
+      clubs: clubs.length,
+      annees: [annees[0].annee, annees[annees.length - 1].annee],
+      seuilClub: pub.seuil,
+      identifies: participants.filter((p) => !p.anonyme).length,
+    },
+    fleches: ref.map((f, i) => ({ ...f, stats: parFleche[i] })),
+    participants,
+    homologations,
+    clubs,
+    stats: { annees },
+    defis: {
+      complete: participants.filter((p) => p.complete),
+      express: (pub.express ?? []).filter((e) => byId.has(e.c)).map((e) => ({ ...e, p: byId.get(e.c) })),
+      pionniers: pub.pionniers ?? {},
+    },
+  }
 }
+
+/** Nom affiché : « DUPONT Jeanne », un pseudonyme, ou le code du fléchard. */
+export const nomComplet = (p) => (p ? `${p.nom} ${p.prenom}`.trim() : '')
 
 export function norm(s) {
   return String(s ?? '')
@@ -220,7 +183,7 @@ export function norm(s) {
     .trim()
 }
 
-/** Index de recherche pré-compilé : nom, prénom, commune, n° d'homologation. */
+/** Index de recherche : code du fléchard, et nom ou club s'il les a rendus publics. */
 export function buildIndex(participants) {
   const map = new Map()
   for (const p of participants) {

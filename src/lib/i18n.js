@@ -38,7 +38,7 @@ const DICT = {
   'view.carte': ['La carte des 20 Flèches', 'Map of the 20 Flèches'],
 
   // filtres
-  'f.search': ['Rechercher un nom, un club, un n°', 'Search a name, a club, a number'],
+  'f.search': ['Rechercher un fléchard', 'Search a rider'],
   'f.year': ['Année', 'Year'],
   'f.club': ['Club', 'Club'],
   'f.fede': ['Fédération', 'Federation'],
@@ -63,7 +63,7 @@ const DICT = {
   'f.export': ['Exporter en CSV', 'Export CSV'],
 
   // tableau annuaire
-  't.name': ['Nom', 'Name'],
+  't.name': ['Fléchard', 'Rider'],
   't.club': ['Club', 'Club'],
   't.fede': ['Fédération', 'Federation'],
   't.sexe': ['Sexe', 'Gender'],
@@ -85,7 +85,7 @@ const DICT = {
 
   // états
   'e.loading': ['Chargement des données…', 'Loading data…'],
-  'e.error': ['Impossible de charger les données du classeur.', 'Could not load the workbook data.'],
+  'e.error': ['Impossible de charger le palmarès.', 'Could not load the records.'],
   'e.empty': ['Aucun résultat avec ces filtres.', 'No result with these filters.'],
   'e.retry': ['Réessayer', 'Retry'],
 }

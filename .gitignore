@@ -15,6 +15,10 @@ dist/
 _skills/
 opencode.jsonc
 
+# Sauvegardes des consentements (e-mails = données personnelles)
+prive/
+consentements-*.json
+
 # Audits et rapports générés
 rapport/
 

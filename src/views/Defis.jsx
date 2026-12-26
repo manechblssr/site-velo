@@ -2,14 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Badge from '../components/Badge.jsx'
 import Icon from '../components/Icon.jsx'
 import { makeT, useL, useLang, nomClub } from '../lib/i18n.js'
-import { fmt, fmtDate, norm, downloadCSV } from '../lib/data.js'
+import { fmt, norm, nomComplet, downloadCSV } from '../lib/data.js'
 
 /* id · libellé FR · libellé EN · icône · phrase d'introduction FR · EN */
 const ONGLETS = [
   [
     'formules', 'Par formule', 'By formula', 'medal',
-    "Toutes les homologations d'une formule, de la plus récente à la plus ancienne. Choisissez Or, Argent ou Bronze, puis filtrez par Flèche ou cherchez un club.",
-    'Every validated ride of one formula, newest first. Pick Gold, Silver or Bronze, then filter by Flèche or search a club.',
+    "Toutes les homologations d'une formule, de la plus récente à la plus ancienne. Choisissez Or, Argent ou Bronze, puis filtrez par Flèche ou cherchez un fléchard.",
+    'Every validated ride of one formula, newest first. Pick Gold, Silver or Bronze, then filter by Flèche or search a rider.',
   ],
   [
     'pionnier', 'Le pionnier', 'The pioneer', 'flag',
@@ -47,12 +47,16 @@ const PAR_PAGE = 25
 export default function Defis({ lang, data, routeParam = '' }) {
   const t = makeT(lang)
   const L = useL()
-  const { defis, fleches, homologations, stats, participants } = data
+  const { defis, fleches, homologations, participants } = data
   /* L'onglet vit dans l'adresse (#/defis/complete) : il survit au
      rechargement et se partage. replaceState évite le hashchange, donc pas
      de retour en haut de page à chaque changement d'onglet. */
   const [onglet, setOnglet] = useState(IDS.includes(routeParam) ? routeParam : 'formules')
   const tabsRef = useRef(null)
+  /* lien vers un autre onglet alors que la page est déjà ouverte */
+  useEffect(() => {
+    if (IDS.includes(routeParam)) setOnglet(routeParam)
+  }, [routeParam])
 
   const choisir = (id, focus = false) => {
     setOnglet(id)
@@ -133,12 +137,11 @@ export default function Defis({ lang, data, routeParam = '' }) {
             <ParFormule homologations={homologations} fleches={fleches} participants={participants} lang={lang} />
           )}
           {onglet === 'pionnier' && (
-            <Pionnier fleches={fleches} homologations={homologations} participants={participants} />
+            <Pionnier defis={defis} fleches={fleches} homologations={homologations} participants={participants} />
           )}
           {onglet === 'complete' && (
             <Complete
               defis={defis}
-              stats={stats}
               participants={participants}
               homologations={homologations}
               fleches={fleches}
@@ -216,17 +219,15 @@ function ParFormule({ homologations, fleches, participants, lang }) {
 
   const nomFleche = useMemo(() => new Map(fleches.map((f) => [f.id, f.nom])), [fleches])
   const byId = useMemo(() => new Map(participants.map((p) => [p.id, p])), [participants])
-  const nomP = (h) => {
-    const p = byId.get(h.pid)
-    return p ? `${p.nom} ${p.prenom}` : ''
-  }
+  const nomP = (h) => nomComplet(byId.get(h.pid))
+  const avecClub = participants.some((p) => p.club)
 
   /* filtres hors formule : sert aussi aux compteurs des trois boutons */
   const base = useMemo(() => {
     const qq = norm(q)
     return homologations
       .filter((h) => !fleche || h.dest === fleche)
-      .filter((h) => !qq || norm(`${nomP(h)} ${h.dest} ${h.club} ${h.num} ${h.annee}`).includes(qq))
+      .filter((h) => !qq || norm(`${nomP(h)} ${byId.get(h.pid)?.club ?? ''} ${h.dest} ${h.annee}`).includes(qq))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [homologations, fleche, q, byId])
 
@@ -237,7 +238,7 @@ function ParFormule({ homologations, fleches, participants, lang }) {
   }, [base])
 
   const lignes = useMemo(
-    () => base.filter((h) => h.formule === formule).sort((a, b) => (b.date || '').localeCompare(a.date || '')),
+    () => base.filter((h) => h.formule === formule).sort((a, b) => b.annee - a.annee || a.dest.localeCompare(b.dest)),
     [base, formule],
   )
 
@@ -251,15 +252,10 @@ function ParFormule({ homologations, fleches, participants, lang }) {
     downloadCSV(
       `formule-${formule}${fleche ? `-${fleche}` : ''}.csv`,
       [
-        { label: L('Nom', 'Last name'), value: (h) => byId.get(h.pid)?.nom ?? '' },
-        { label: L('Prénom', 'First name'), value: (h) => byId.get(h.pid)?.prenom ?? '' },
-        { label: L('Date', 'Date'), value: (h) => h.date },
-        { label: L('Millésime', 'Season'), value: (h) => h.annee },
-        { label: L("N° d'homologation", 'Record no.'), value: (h) => h.num },
+        { label: L('Fléchard', 'Rider'), value: nomP },
+        { label: L('Saison', 'Season'), value: (h) => h.annee },
         { label: L('Flèche', 'Flèche'), value: (h) => h.dest },
         { label: L('Formule', 'Formula'), value: (h) => h.formule },
-        { label: L('Club', 'Club'), value: (h) => h.club },
-        { label: L('Fédération', 'Federation'), value: (h) => h.fede },
       ],
       lignes,
     )
@@ -304,7 +300,7 @@ function ParFormule({ homologations, fleches, participants, lang }) {
             id="pf-q"
             type="search"
             value={q}
-            placeholder={L("Nom, club, n° d'homologation, année…", 'Name, club, record no., year…')}
+            placeholder={L('Un code, un nom, une année…', 'A code, a name, a year…')}
             onChange={(e) => setQ(e.target.value)}
           />
         </div>
@@ -345,16 +341,13 @@ function ParFormule({ homologations, fleches, participants, lang }) {
               <tr>
                 <th scope="col">{t('f.fleche')}</th>
                 <th scope="col">{L('Fléchard', 'Rider')}</th>
-                <th scope="col">{t('t.date')}</th>
                 <th scope="col">{t('t.year')}</th>
-                <th scope="col" className="num">{t('t.num')}</th>
-                <th scope="col">{t('t.club')}</th>
-                <th scope="col">{t('f.fede')}</th>
+                {avecClub && <th scope="col">{t('t.club')}</th>}
               </tr>
             </thead>
             <tbody>
               {visible.map((h, i) => (
-                <tr key={`${h.pid}-${h.num}-${(pageSure - 1) * PAR_PAGE + i}`}>
+                <tr key={`${h.pid}-${(pageSure - 1) * PAR_PAGE + i}`}>
                   <th scope="row">{nomFleche.get(h.dest) ?? h.dest}</th>
                   <td data-label={L('Fléchard', 'Rider')} className="cell-wide">
                     {byId.has(h.pid) ? (
@@ -365,11 +358,8 @@ function ParFormule({ homologations, fleches, participants, lang }) {
                       '—'
                     )}
                   </td>
-                  <td data-label={t('t.date')}>{fmtDate(h.date)}</td>
                   <td data-label={t('t.year')}>{h.annee}</td>
-                  <td data-label={t('t.num')} className="num">{h.num ?? '—'}</td>
-                  <td data-label={t('t.club')}>{nomClub(h.club, lang) || '—'}</td>
-                  <td data-label={t('f.fede')}>{h.fede || '—'}</td>
+                  {avecClub && <td data-label={t('t.club')}>{nomClub(byId.get(h.pid)?.club, lang) || '—'}</td>}
                 </tr>
               ))}
             </tbody>
@@ -388,27 +378,6 @@ function ParFormule({ homologations, fleches, participants, lang }) {
   )
 }
 
-/* Le pionnier d'un duo Flèche × Formule est le premier à l'avoir réalisé :
-   on classe les homologations par date de réalisation (puis n°
-   d'homologation à date égale), et non par millésime. Les éditions
-   anciennes n'ont que l'année : leur date est ramenée au 1er janvier. */
-function datePionnier(h) {
-  return h.date || `${h.annee}-12-31`
-}
-
-function plusTot(a, b) {
-  const da = datePionnier(a)
-  const db = datePionnier(b)
-  if (da !== db) return da < db
-  return (a.num ?? Infinity) < (b.num ?? Infinity)
-}
-
-/** Date lisible : l'année seule quand le classeur n'a que l'année. */
-function dateCourte(iso) {
-  if (!iso) return '—'
-  return iso.endsWith('-01-01') ? iso.slice(0, 4) : fmtDate(iso)
-}
-
 const VIERGES = [
   ['BRIANCON', 'O'],
   ['HENDAYE', 'O'],
@@ -417,62 +386,39 @@ const VIERGES = [
   ['MARSEILLE', 'A'],
 ]
 
-function Pionnier({ fleches, homologations, participants }) {
+function Pionnier({ defis, fleches, homologations, participants }) {
   const L = useL()
   const lang = useLang()
 
   const byId = useMemo(() => new Map(participants.map((p) => [p.id, p])), [participants])
-
-  /* premier lauréat de chaque duo, recalculé sur tout le journal */
-  const pioneer = useMemo(() => {
-    const m = new Map()
-    for (const h of homologations) {
-      if (!['O', 'A', 'B'].includes(h.formule)) continue
-      const k = `${h.dest}|${h.formule}`
-      const cur = m.get(k)
-      if (!cur || plusTot(h, cur)) m.set(k, h)
-    }
-    return m
-  }, [homologations])
-
+  /* premier lauréat de chaque duo : établi à la publication, à partir des
+     dates de réalisation, qui ne sont pas publiées */
+  const premierDe = (dest, fo) => defis.pionniers[dest]?.[fo] ?? null
   const derniere = useMemo(() => Math.max(...homologations.map((h) => h.annee)), [homologations])
 
   const vierges = useMemo(
     () =>
-      VIERGES.map(([dest, fo]) => {
-        const rows = homologations.filter((h) => h.dest === dest && h.formule === fo)
-        const premier = pioneer.get(`${dest}|${fo}`) ?? null
-        return {
-          dest,
-          formule: fo,
-          vierge: rows.length === 0,
-          premier,
-          annee: premier?.annee ?? null,
-          nb: rows.length,
-        }
-      }),
-    [homologations, pioneer],
+      VIERGES.map(([dest, formule]) => ({
+        dest,
+        formule,
+        premier: defis.pionniers[dest]?.[formule] ?? null,
+        nb: homologations.filter((h) => h.dest === dest && h.formule === formule).length,
+      })),
+    [homologations, defis],
   )
-
 
   const nomFleche = (id) => fleches.find((f) => f.id === id)?.nom ?? id
 
-  const Laureat = ({ h }) => {
-    const p = byId.get(h.pid)
-    const nom = p ? `${p.nom} ${p.prenom}` : '—'
+  const Laureat = ({ h: [code, saison] }) => {
+    const p = byId.get(code)
     return (
       <>
-        {p ? (
-          <a className="link" href={`#/annuaire/pid=${p.id}`}>
-            <b>{nom}</b>
-          </a>
-        ) : (
-          <b>{nom}</b>
-        )}{' '}
+        <a className="link" href={`#/annuaire/pid=${code}`}>
+          <b>{nomComplet(p) || code}</b>
+        </a>{' '}
         <span className="muted">
-          {dateCourte(h.date)}
-          {h.num != null ? ` · ${L('n°', 'no.')} ${h.num}` : ''}
-          {h.club ? ` · ${nomClub(h.club, lang)}` : ''}
+          {saison}
+          {p?.club ? ` · ${nomClub(p.club, lang)}` : ''}
         </span>
       </>
     )
@@ -504,10 +450,10 @@ function Pionnier({ fleches, homologations, participants }) {
                   <Badge code={v.formule} />
                 </td>
                 <td data-label={L('Statut', 'Status')}>
-                  {v.vierge ? (
+                  {!v.premier ? (
                     <span className="chip">{L('encore vierge', 'still unachieved')}</span>
                   ) : (
-                    <span className="chip chip--actif">{L(`réalisée · millésime ${v.annee}`, `achieved · ${v.annee} season`)}</span>
+                    <span className="chip chip--actif">{L(`réalisée en ${v.premier[1]}`, `achieved in ${v.premier[1]}`)}</span>
                   )}
                 </td>
                 <td data-label={L('Premier lauréat', 'First achiever')} className="cell-wide">{v.premier ? <Laureat h={v.premier} /> : '—'}</td>
@@ -540,7 +486,7 @@ function Pionnier({ fleches, homologations, participants }) {
               <tr key={f.id}>
                 <th scope="row">{f.nom}</th>
                 {['O', 'A', 'B'].map((fo) => {
-                  const h = pioneer.get(`${f.id}|${fo}`)
+                  const h = premierDe(f.id, fo)
                   return (
                     <td key={fo} data-label={L(...{ O: ['Or', 'Gold'], A: ['Argent', 'Silver'], B: ['Bronze', 'Bronze'] }[fo])} className={`cell-fo cell-fo--${fo}`}>
                       {h ? <Laureat h={h} /> : <span className="muted">{L('aucun', 'none')}</span>}
@@ -554,8 +500,8 @@ function Pionnier({ fleches, homologations, participants }) {
       </div>
       <p className="t-small muted">
         {L(
-          "Le pionnier est le premier participant à avoir réalisé la combinaison, d'après la date de réalisation (à date égale, le plus petit n° d'homologation). Pour les éditions anciennes, seule l'année est connue. « aucun » : formule jamais attribuée depuis l'ouverture des Flèches.",
-          'The pioneer is the first rider to have completed the combination, based on the ride date (same date: lowest record number). For older editions only the year is known. “none”: formula never achieved since the Flèches began.',
+          "Le pionnier est le premier participant à avoir réalisé la combinaison, d'après la date de réalisation. Seule la saison est affichée. « aucun » : formule jamais attribuée depuis l'ouverture des Flèches.",
+          'The pioneer is the first rider to have completed the combination, based on the ride date. Only the season is shown. “none”: formula never achieved since the Flèches began.',
         )}
       </p>
     </>
@@ -583,7 +529,7 @@ function Tally({ f, n, total }) {
   )
 }
 
-function Complete({ defis, stats, participants, homologations, fleches, lang }) {
+function Complete({ defis, participants, homologations, fleches, lang }) {
   const t = makeT(lang)
   const L = useL()
   const [sexe, setSexe] = useState('')
@@ -620,19 +566,13 @@ function Complete({ defis, stats, participants, homologations, fleches, lang }) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [defis.complete, parFormule, total])
 
-  const officiels = useMemo(() => {
-    const m = new Map()
-    for (const x of stats.tcdPalmares.complete20) m.set(x.nom, x.nb)
-    return m
-  }, [stats])
-
   const liste = useMemo(() => {
     const qq = norm(q)
-    const val = (c) => (tri.cle === 'nom' ? c.nom : tri.cle === 'nb' ? c.nb : compte(c.id, tri.cle))
+    const val = (c) => (tri.cle === 'nom' ? nomComplet(c) : tri.cle === 'nb' ? c.nb : compte(c.id, tri.cle))
     return defis.complete
       .filter((c) => !sexe || c.sexe === sexe)
       .filter((c) => !metaux.length || metaux.some((f) => compte(c.id, f) >= total))
-      .filter((c) => !qq || norm(`${c.nom} ${c.club}`).includes(qq))
+      .filter((c) => !qq || norm(`${nomComplet(c)} ${c.club}`).includes(qq))
       .sort((a, b) => {
         const va = val(a)
         const vb = val(b)
@@ -663,12 +603,6 @@ function Complete({ defis, stats, participants, homologations, fleches, lang }) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [participants, defis.complete, metaux, sexe, parFormule, total])
 
-  const parNom = useMemo(() => {
-    const m = new Map()
-    for (const p of participants) m.set(norm(`${p.nom} ${p.prenom}`), p)
-    return m
-  }, [participants])
-
   const filtre = sexe || q || metaux.length > 0
   const effacer = () => {
     setSexe('')
@@ -680,17 +614,12 @@ function Complete({ defis, stats, participants, homologations, fleches, lang }) 
     downloadCSV(
       'la-complete.csv',
       [
-        { label: L('Nom', 'Name'), value: (c) => c.nom },
+        { label: L('Fléchard', 'Rider'), value: nomComplet },
         { label: L('Sexe', 'Gender'), value: (c) => c.sexe },
-        { label: L('Club', 'Club'), value: (c) => c.club },
         { label: L('Flèches', 'Flèches'), value: (c) => c.nb },
         ...METAUX.map(([f, fr, en]) => ({ label: L(`Flèches ${fr}`, `${en} Flèches`), value: (c) => compte(c.id, f) })),
-        { label: L('Première', 'First'), value: (c) => c.premiere },
-        { label: L('Dernière', 'Last'), value: (c) => c.derniere },
-        {
-          label: L('Onglet « 20 flèches »', '“20 Flèches” sheet'),
-          value: (c) => (officiels.has(c.nom) ? L('oui', 'yes') : L('non', 'no')),
-        },
+        { label: L('Première saison', 'First season'), value: (c) => c.premiereAnnee },
+        { label: L('Dernière saison', 'Last season'), value: (c) => c.derniereAnnee },
       ],
       liste,
     )
@@ -767,7 +696,7 @@ function Complete({ defis, stats, participants, homologations, fleches, lang }) 
             id="cp-q"
             type="search"
             value={q}
-            placeholder={L('Nom, club…', 'Name, club…')}
+            placeholder={L('Un code, un nom…', 'A code, a name…')}
             onChange={(e) => setQ(e.target.value)}
           />
         </div>
@@ -803,9 +732,9 @@ function Complete({ defis, stats, participants, homologations, fleches, lang }) 
               {riders.map(({ p, n }) => (
                 <li key={p.id}>
                   <a className="link" href={`#/annuaire/pid=${p.id}`}>
-                    <b>{p.nom} {p.prenom}</b>
+                    <b>{nomComplet(p)}</b>
                   </a>
-                  <span className="muted proches__club">{nomClub(p.club, lang) || t('f.none')}</span>
+                  <span className="muted proches__club">{nomClub(p.club, lang)}</span>
                   <Tally f={f} n={n} total={total} />
                 </li>
               ))}
@@ -833,23 +762,18 @@ function Complete({ defis, stats, participants, homologations, fleches, lang }) 
             </thead>
             <tbody>
               {visible.map((c) => {
-                const p = parNom.get(norm(c.nom))
                 return (
-                  <tr key={`${c.nom}-${c.id}`}>
+                  <tr key={c.id}>
                     <th scope="row">
                       <span className="cell-rider">
-                        {p ? (
-                          <a className="link" href={`#/annuaire/pid=${p.id}`}>
-                            {c.nom}
-                          </a>
-                        ) : (
-                          c.nom
-                        )}
+                        <a className="link" href={`#/annuaire/pid=${c.id}`}>
+                          {nomComplet(c)}
+                        </a>
                         <span className="muted" aria-label={c.sexe === 'F' ? L('femme', 'woman') : L('homme', 'man')}>
                           {c.sexe === 'F' ? ' ♀' : ' ♂'}
                         </span>
                       </span>
-                      <span className="cell-sub">{nomClub(c.club, lang) || t('f.none')}</span>
+                      {c.club && <span className="cell-sub">{nomClub(c.club, lang)}</span>}
                     </th>
                     {METAUX.map(([f, fr, en]) => (
                       <td key={f} data-label={L(fr, en)} className="col-metal">
@@ -860,7 +784,7 @@ function Complete({ defis, stats, participants, homologations, fleches, lang }) 
                       {c.nb}
                     </td>
                     <td data-label={L('Période', 'Period')} className="cell-period">
-                      {dateCourte(c.premiere)} → {dateCourte(c.derniere)}
+                      {c.premiereAnnee === c.derniereAnnee ? c.premiereAnnee : `${c.premiereAnnee} – ${c.derniereAnnee}`}
                     </td>
                   </tr>
                 )
@@ -882,8 +806,8 @@ function Complete({ defis, stats, participants, homologations, fleches, lang }) 
       />
       <p className="t-small muted">
         {L(
-          'Lauréats calculés sur le journal des homologations (20 destinations distinctes). Le club indiqué est celui de la dernière homologation de chaque cycliste.',
-          'Finishers computed from the validated rides log (20 distinct destinations). The club shown is the one of each rider’s latest validated ride.',
+          'Lauréats calculés sur le journal des homologations, depuis 1997 : 20 destinations différentes.',
+          'Finishers computed from the validated rides log since 1997: 20 different destinations.',
         )}
       </p>
     </>
@@ -908,29 +832,25 @@ function Express({ defis }) {
           <thead>
             <tr>
               <th scope="col">{L('Cycliste', 'Rider')}</th>
-              <th scope="col">{L('Période des 20 Flèches', 'Period of the 20 Flèches')}</th>
+              <th scope="col">{L('Saison', 'Season')}</th>
               <th scope="col" className="num">{L('Durée', 'Duration')}</th>
             </tr>
           </thead>
           <tbody>
             {liste.map((e) => (
-              <tr key={`${e.id}-${e.annee}`}>
+              <tr key={e.c}>
                 <th scope="row">
                   <span className="cell-rider">
-                    <a className="link" href={`#/annuaire/pid=${e.id}`}>
-                      {e.nom}
+                    <a className="link" href={`#/annuaire/pid=${e.c}`}>
+                      {nomComplet(e.p)}
                     </a>
-                    <span className="muted">{e.sexe === 'F' ? ' ♀' : ' ♂'}</span>
+                    <span className="muted">{e.p.sexe === 'F' ? ' ♀' : ' ♂'}</span>
                   </span>
-                  <span className="cell-sub">{nomClub(e.club, lang) || L('Sans club', 'No club')}</span>
+                  {e.p.club && <span className="cell-sub">{nomClub(e.p.club, lang)}</span>}
                 </th>
-                <td data-label={L('Période', 'Period')} className="cell-wide">
-                  {e.mode === 'dates'
-                    ? L(`du ${fmtDate(e.debut)} au ${fmtDate(e.fin)}`, `${fmtDate(e.debut)} to ${fmtDate(e.fin)}`)
-                    : L(`saison ${e.annee} (dates non connues)`, `${e.annee} season (dates unknown)`)}
-                </td>
+                <td data-label={L('Saison', 'Season')}>{e.annee}</td>
                 <td data-label={L('Durée', 'Duration')} className="num">
-                  {e.mode === 'dates' ? L(`${e.jours} jours`, `${e.jours} days`) : L('≤ 12 mois', '≤ 12 months')}
+                  {e.jours ? L(`${e.jours} jours`, `${e.jours} days`) : L('≤ 12 mois', '≤ 12 months')}
                 </td>
               </tr>
             ))}

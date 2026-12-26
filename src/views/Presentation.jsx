@@ -96,17 +96,12 @@ const DEFS_CARDS = [
 export default function Presentation({ lang, data }) {
   const t = makeT(lang)
   const L = pick(lang)
-  const { fleches, meta, defis, homologations } = data
+  const { fleches, meta, defis } = data
   const cue = useRef(null)
 
-  const pionnier = useMemo(
-    () => homologations.filter((h) => h.annee >= meta.annees[0] && h.annee <= meta.annees[1]).length,
-    [homologations, meta],
-  )
   const vierges = useMemo(
-    () =>
-      defis.vierges.filter((v) => !homologations.some((h) => h.dest === v['flèche'] && h.formule === v.formule)).length,
-    [defis, homologations],
+    () => Object.values(defis.pionniers).flatMap((f) => Object.values(f)).filter((p) => !p).length,
+    [defis],
   )
 
   /* Invite à défiler : elle s'efface en fondu au fil du défilement (320 px
@@ -402,8 +397,8 @@ export default function Presentation({ lang, data }) {
                 </a>
                 <p className="t-small muted defi-figures">
                   {L(
-                    `${fmt(pionnier)} flèches homologuées entre ${meta.annees[0]} et ${meta.annees[1]} dans la base · ${defis.express.length} Complètes express vérifiées · ${vierges} formules encore vierges.`,
-                    `${fmt(pionnier)} Flèches validated between ${meta.annees[0]} and ${meta.annees[1]} in the database · ${defis.express.length} verified Express Completes · ${vierges} formulas still unachieved.`,
+                    `${fmt(meta.homologations)} flèches homologuées entre ${meta.annees[0]} et ${meta.annees[1]} dans la base · ${defis.express.length} Complètes express vérifiées · ${vierges} formules encore vierges.`,
+                    `${fmt(meta.homologations)} Flèches validated between ${meta.annees[0]} and ${meta.annees[1]} in the database · ${defis.express.length} verified Express Completes · ${vierges} formulas still unachieved.`,
                   )}
                 </p>
               </div>

@@ -5,7 +5,7 @@ import Icon, { iconHtml } from '../components/Icon.jsx'
 import Badge from '../components/Badge.jsx'
 import Planificateur from '../components/Planificateur.jsx'
 import { makeT, pick, nomClub } from '../lib/i18n.js'
-import { fmt, norm } from '../lib/data.js'
+import { fmt, norm, nomComplet } from '../lib/data.js'
 
 /*
    Carte interactive des 20 Flèches.
@@ -322,7 +322,7 @@ export default function Carte({ lang, data, routeParam, onOpenFleche, onOpenPart
 
   const resultats = useMemo(() => {
     const q = norm(quest)
-    if (q.length < 3) return []
+    if (q.length < 2) return []
     return participants
       .filter((p) => norm(`${p.nom} ${p.prenom} ${p.club}`).includes(q))
       .slice(0, 8)
@@ -958,7 +958,7 @@ export default function Carte({ lang, data, routeParam, onOpenFleche, onOpenPart
   useEffect(() => {
     if (!routeParam) return
     if (routeParam.includes('pid=')) {
-      const id = Number(new URLSearchParams(routeParam).get('pid'))
+      const id = new URLSearchParams(routeParam).get('pid')
       const p = participants.find((x) => x.id === id)
       if (p) setSel(p)
       return
@@ -1028,7 +1028,7 @@ export default function Carte({ lang, data, routeParam, onOpenFleche, onOpenPart
               type="search"
               value={quest}
               autoComplete="off"
-              placeholder={tr('Afficher les flèches d’un participant…', 'Show a rider’s Flèches…')}
+              placeholder={tr('Voir un fléchard : KR-482…', 'Show a rider: KR-482…')}
               onChange={(e) => setQuest(e.target.value)}
             />
             {resultats.length > 0 && (
@@ -1043,10 +1043,10 @@ export default function Carte({ lang, data, routeParam, onOpenFleche, onOpenPart
                       }}
                     >
                       <b>
-                        {p.nom} {p.prenom}
+                        {nomComplet(p)}
                       </b>
                       <span>
-                        {nomClub(p.club, lang) || t('f.none')} · {p.distinctes ?? p.nb} / 20 {tr('flèches', 'Flèches')}
+                        {p.club ? `${nomClub(p.club, lang)} · ` : ''}{p.distinctes} / 20 {tr('flèches', 'Flèches')}
                       </span>
                     </button>
                   </li>
@@ -1093,16 +1093,14 @@ export default function Carte({ lang, data, routeParam, onOpenFleche, onOpenPart
           <div className="civ cx-civ" role="group" aria-label={tr('Participant sélectionné', 'Selected rider')}>
             <div className="civ__id">
               <span className="civ__avatar" aria-hidden="true">
-                {(sel.prenom || '?')[0]}
-                {(sel.nom || '')[0]}
+                {sel.anonyme ? sel.code.slice(0, 2) : `${sel.prenom[0] ?? ''}${sel.nom[0]}`}
               </span>
               <div className="civ__who">
                 <p className="civ__nom">
                   {sel.prenom} {sel.nom}
                 </p>
                 <p className="civ__meta">
-                  <Icon name="building" size={13} />
-                  {sel.club || t('f.none')}
+                  {sel.club ? nomClub(sel.club, lang) : tr('Fléchard anonyme', 'Anonymous rider')}
                 </p>
               </div>
             </div>

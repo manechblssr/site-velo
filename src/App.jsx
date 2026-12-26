@@ -68,7 +68,7 @@ function Shell() {
           <h1>{t('e.error')}</h1>
           <p className="muted">{String(error?.message ?? error)}</p>
           <p className="muted">
-            {lang === 'en' ? 'Rebuild the data:' : 'Régénérez les données :'} python scripts/build_data.py
+            {lang === 'en' ? 'Rebuild the data:' : 'Régénérez les données :'} npm run data
           </p>
         </div>
       </div>

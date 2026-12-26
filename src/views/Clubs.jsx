@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import Icon from '../components/Icon.jsx'
 import PalmaresNav from '../components/PalmaresNav.jsx'
 import { useData, useRoute } from '../lib/store.jsx'
-import { fmt, fmtKm, norm, downloadCSV } from '../lib/data.js'
+import { fmt, fmtKm, norm, nomComplet, downloadCSV } from '../lib/data.js'
 import { useL } from '../lib/i18n.js'
 
 /* 455 clubs sur une seule page donnerait ~27 000 px de défilement : le
@@ -30,6 +30,8 @@ export default function Clubs() {
 
   const clubs = data.clubs ?? []
   const participants = data.participants ?? []
+  const totalKm = useMemo(() => participants.reduce((s, p) => s + p.km, 0), [participants])
+  const masques = clubs.filter((c) => c.masque).length
 
   /* index club normalisé → dévoilés (pour la fiche club) */
   const parClub = useMemo(() => {
@@ -50,7 +52,12 @@ export default function Clubs() {
   const liste = useMemo(() => {
     const nq = norm(q)
     const out = clubs.filter((c) => !nq || norm(`${c.nom} ${c.code}`).includes(nq))
-    out.sort((a, b) => ((a[sortBy] ?? 0) - (b[sortBy] ?? 0)) * sens || a.nom.localeCompare(b.nom, 'fr'))
+    out.sort(
+      (a, b) =>
+        (a[sortBy] == null) - (b[sortBy] == null) || // clubs masqués : toujours en fin de liste
+        (a[sortBy] - b[sortBy]) * sens ||
+        a.nom.localeCompare(b.nom, 'fr'),
+    )
     return out
   }, [clubs, q, sortBy, sens])
 
@@ -125,7 +132,7 @@ export default function Clubs() {
           <h1 id="h-clubs" className="t-h2">
             {L('Palmarès club', 'Club records')}{' '}
             <span className="muted">
-              {fmt(clubs.length)} clubs · {fmt(meta(clubs, 'km'))} {L('km cumulés', 'km in total')}
+              {fmt(clubs.length)} clubs · {fmt(totalKm)} {L('km cumulés', 'km in total')}
             </span>
           </h1>
         </div>
@@ -214,6 +221,15 @@ export default function Clubs() {
           </table>
         </div>
 
+        {masques > 0 && (
+          <p className="t-small muted">
+            {L(
+              `Les chiffres des ${fmt(masques)} clubs de 1 ou 2 fléchards ne sont pas affichés : ils permettraient de reconnaître une personne.`,
+              `Figures for the ${fmt(masques)} clubs with 1 or 2 riders are not shown, because they would identify individuals.`,
+            )}
+          </p>
+        )}
+
         {pages > 1 && (
           <nav className="pager" aria-label={L('Pagination du classement des clubs', 'Club ranking pagination')}>
             <button
@@ -270,10 +286,6 @@ export default function Clubs() {
   )
 }
 
-function meta(clubs, key) {
-  return clubs.reduce((s, c) => s + (c[key] || 0), 0)
-}
-
 function FicheClub({ club, parClub, onClose, onGo, L }) {
   const membres = useMemo(
     () =>
@@ -284,19 +296,7 @@ function FicheClub({ club, parClub, onClose, onGo, L }) {
     [parClub, club.nom],
   )
 
-  const annees = useMemo(() => {
-    const years = new Set([
-      ...Object.keys(club.parAnnee ?? {}),
-      ...Object.keys(club.parAnneeKm ?? {}),
-    ])
-    return [...years]
-      .sort((a, b) => b - a)
-      .map((y) => ({
-        annee: y,
-        nb: club.parAnnee?.[y] ?? 0,
-        km: club.parAnneeKm?.[y] ?? 0,
-      }))
-  }, [club])
+  const annees = useMemo(() => [...club.saisons].reverse(), [club])
 
   return (
     <section className="fiche-club" aria-label={L(`Fiche du club ${club.nom}`, `Club profile: ${club.nom}`)}>
@@ -367,7 +367,7 @@ function FicheClub({ club, parClub, onClose, onGo, L }) {
         <div>
           <h3 className="t-h3 fiche-h">{L('Meilleurs fléchards', 'Top riders')}</h3>
           {membres.length === 0 ? (
-            <p className="muted">{L("Aucun fléchard rattaché à ce club dans l'annuaire.", 'No rider linked to this club in the directory.')}</p>
+            <p className="muted">{L('Les fléchards du club apparaîtront ici à mesure qu’ils accepteront d’être nommés.', 'The club’s riders will appear here as they agree to be named.')}</p>
           ) : (
             <div className="rows-app">
               {membres.map((p) => (
@@ -379,7 +379,7 @@ function FicheClub({ club, parClub, onClose, onGo, L }) {
                       onClick={() => onGo('annuaire', `pid=${p.id}`)}
                     >
                       <b>
-                        {p.nom} {p.prenom}
+                        {nomComplet(p)}
                       </b>
                     </button>
                     <span className="muted">{p.sexe}</span>
