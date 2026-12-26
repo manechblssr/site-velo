@@ -132,7 +132,7 @@ async function main() {
   const avec = base.flechards.filter((p) => base.homologations.some((h) => h.code === p.code && h.club && h.fede) && p.dept && p.tranche).slice(0, 4).map((p) => p.code)
   const choix = [
     { affichage: 'tout', champs: { club: false, dept: false, age: false } },
-    { affichage: 'pseudo', champs: { club: true, dept: false, age: false } },
+    { affichage: 'choix', champs: { club: false, dept: false, age: false } },
     { affichage: 'choix', champs: { club: false, dept: true, age: true } },
   ]
   const consent = {}
@@ -143,7 +143,7 @@ async function main() {
   verifier('avec trois accords : identique', !ecart(await recu(), attendu(base, consent)), ecart(await recu(), attendu(base, consent)))
   const identifies = (await publique()).flechards.filter((p) => p.i)
   verifier('seules ces trois personnes sont identifiées', identifies.length === 3)
-  verifier('le pseudonyme cache le nom', !JSON.stringify(identifies.find((p) => p.c === avec[1])).includes(base.flechards.find((p) => p.code === avec[1]).nom))
+  verifier('rien de coché : le nom et le prénom, rien d’autre', Object.keys(identifies.find((p) => p.c === avec[1]).i).join() === 'nom,prenom')
 
   const retrait = await appel('POST', 'admin/dossier', { code: avec[0], statut: 'refuse' })
   const neuf = retrait.json.dossier.code
@@ -196,6 +196,7 @@ async function main() {
   for (let i = 0; i < 31; i++) await moi('lire', { t: String(i).padStart(43, 'z') })
   verifier('trop de jetons inconnus : bloqué', (await moi('lire', { t: 'y'.repeat(43) })).status === 429)
   verifier('un vrai lien marche encore derrière la même adresse', (await moi('lire')).status === 200)
+  verifier('ancien choix « pseudonyme » refusé', (await moi('choix', { decision: 'valide', affichage: 'pseudo', champs: {} })).status === 400)
   verifier('accord enregistré et publié', (await moi('choix', { decision: 'valide', affichage: 'tout', champs: {} })).json.statut === 'valide' && Boolean((await publique()).flechards.find((p) => p.c === cible).i?.nom))
   const refus = await moi('choix', { decision: 'refuse' })
   verifier('refus : plus de nom, et un code neuf', refus.json.statut === 'refuse' && refus.json.code !== cible && !(await publique()).flechards.some((p) => p.c === cible))

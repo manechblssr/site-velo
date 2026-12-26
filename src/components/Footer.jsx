@@ -1,5 +1,5 @@
 import { makeT, pick } from '../lib/i18n.js'
-import { MENU, VUES } from './Header.jsx'
+import { MENU, VUES, lienMenu } from './Header.jsx'
 
 const RESEAUX = [
   ['https://www.facebook.com/audaxclubparisien/', 'Facebook'],
@@ -31,7 +31,7 @@ export default function Footer({ lang }) {
           <ul>
             {MENU.filter(([v]) => v !== 'presentation').map(([v, cle]) => (
               <li key={v}>
-                <a href={`#/${v}`}>{t(cle)}</a>
+                <a href={lienMenu(v, lang)}>{t(cle)}</a>
               </li>
             ))}
           </ul>

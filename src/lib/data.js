@@ -179,7 +179,7 @@ export function deplier(pub, ref) {
   }
 }
 
-/** Nom affiché : « DUPONT Jeanne », un pseudonyme, ou le code du fléchard. */
+/** Nom affiché : « DUPONT Jeanne », ou le code du fléchard. */
 export const nomComplet = (p) => (p ? `${p.nom} ${p.prenom}`.trim() : '')
 
 export function norm(s) {

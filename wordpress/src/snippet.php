@@ -48,7 +48,7 @@ const FDF_CAP_ADMIN = 'edit_others_pages';
    par exemple ['prenom.nom', 'autre.compte']. Vide = tous les éditeurs et admins. */
 const FDF_COMPTES = [];
 const FDF_CHAMPS = ['club', 'dept', 'age'];
-const FDF_AFFICHAGES = ['tout', 'pseudo', 'choix'];
+const FDF_AFFICHAGES = ['tout', 'choix'];
 const FDF_STATUTS = ['attente', 'valide', 'refuse'];
 const FDF_FORMULES = ['O', 'A', 'B'];
 const FDF_TRANCHES = ['', 'a', 'b', 'c', 'd', 'e'];
@@ -112,7 +112,6 @@ add_action('init', function () {
   statut varchar(10) NOT NULL DEFAULT 'attente',
   affichage varchar(10) NOT NULL DEFAULT 'tout',
   champs varchar(60) NOT NULL DEFAULT '',
-  pseudo varchar(60) NOT NULL DEFAULT '',
   par varchar(10) NOT NULL DEFAULT '',
   repondu datetime DEFAULT NULL,
   maj datetime DEFAULT NULL,
@@ -280,18 +279,12 @@ function fdf_cle_date($h) {
 
 /** Ce qu'une personne a accepté de montrer ; null tant qu'elle n'a rien validé. */
 function fdf_identite_publique($p, $licence, $c) {
-	if (!$c || $c['statut'] !== 'valide') {
+	if (!$c || $c['statut'] !== 'valide' || !in_array($c['affichage'], FDF_AFFICHAGES, true)) {
 		return null;
 	}
 	$tout = $c['affichage'] === 'tout';
 	$champs = $c['champs'];
-	$i = [];
-	if ($c['affichage'] === 'pseudo') {
-		$i['nom'] = $c['pseudo'] ?: $p['code'];
-	} else {
-		$i['nom'] = $p['nom'];
-		$i['prenom'] = $p['prenom'];
-	}
+	$i = ['nom' => $p['nom'], 'prenom' => $p['prenom']];
 	if (($tout || $champs['club']) && $licence['club'] !== '') {
 		$i['club'] = $licence['club'];
 		if ($licence['fede'] !== '') {
@@ -376,7 +369,7 @@ function fdf_express($rides, $total) {
  *
  * @param array $base          format fdf-base-1
  * @param array $fleches       [id => [nom, km]]
- * @param array $consentements code => ['statut', 'affichage', 'champs' => [club, dept, age], 'pseudo']
+ * @param array $consentements code => ['statut', 'affichage', 'champs' => [club, dept, age]]
  */
 function fdf_construire_publication($base, $fleches, $consentements) {
 	$ids = array_keys($fleches);
@@ -523,7 +516,7 @@ function fdf_construire_publication($base, $fleches, $consentements) {
 function fdf_consentements_valides() {
 	global $wpdb;
 	$out = [];
-	foreach ($wpdb->get_results('SELECT code, statut, affichage, champs, pseudo FROM ' . fdf_t('consentements') . " WHERE statut = 'valide'", ARRAY_A) as $r) {
+	foreach ($wpdb->get_results('SELECT code, statut, affichage, champs FROM ' . fdf_t('consentements') . " WHERE statut = 'valide'", ARRAY_A) as $r) {
 		$r['champs'] = fdf_champs_out($r['champs']);
 		$out[$r['code']] = $r;
 	}
@@ -560,7 +553,7 @@ function fdf_save($code, array $data) {
 		$data['code'] = $code;
 		$wpdb->insert(fdf_t('consentements'), $data);
 	}
-	if (array_intersect(['statut', 'affichage', 'champs', 'pseudo'], array_keys($data))) {
+	if (array_intersect(['statut', 'affichage', 'champs'], array_keys($data))) {
 		fdf_invalider(false);
 	}
 	/* Accord retiré : l'ancien code a été publié à côté du nom, il ne protège
@@ -620,7 +613,6 @@ function fdf_admin_out($r) {
 		'statut' => $r['statut'],
 		'affichage' => $r['affichage'],
 		'champs' => fdf_champs_out($r['champs']),
-		'pseudo' => $r['pseudo'],
 		'par' => $r['par'],
 		'envoye' => fdf_jour($r['envoye']),
 		'confirme' => fdf_jour($r['confirme']),
@@ -628,24 +620,6 @@ function fdf_admin_out($r) {
 		'repondu' => fdf_jour($r['repondu']),
 		'lienActif' => fdf_lien_actif($r),
 	];
-}
-
-/* Pseudonyme « à l'armée » : prénom de l'alphabet radio + initiale, unique. */
-function fdf_pseudo($sauf = '') {
-	global $wpdb;
-	$noms = ['Anatole', 'Berthe', 'Célestin', 'Désiré', 'Eugène', 'François', 'Gaston', 'Henri', 'Irma', 'Joseph', 'Kléber', 'Louis', 'Marcel', 'Nicolas', 'Oscar', 'Pierre', 'Quentin', 'Raoul', 'Suzanne', 'Thérèse', 'Ursule', 'Victor', 'William', 'Xavier', 'Yvonne', 'Zoé'];
-	$pris = array_flip($wpdb->get_col('SELECT pseudo FROM ' . fdf_t('consentements') . " WHERE pseudo <> ''"));
-	$pris[$sauf] = true;
-	for ($i = 0; $i < 400; $i++) {
-		$p = $noms[random_int(0, 25)] . ' ' . chr(65 + random_int(0, 25)) . '.';
-		if ($i > 200) {
-			$p .= ' ' . random_int(10, 99);
-		}
-		if (!isset($pris[$p])) {
-			return $p;
-		}
-	}
-	return 'Fléchard ' . random_int(1000, 9999);
 }
 
 /* ---------- pages ---------- */
@@ -701,7 +675,6 @@ $lien
 
 La page vous demandera l'adresse e-mail qui a reçu ce message, puis de confirmer votre nom. Vous pourrez ensuite :
 - tout afficher : nom, prénom, club, département, tranche d'âge ;
-- garder l'anonymat sous un pseudonyme, du genre « Kléber V. » ;
 - afficher votre nom et choisir le reste case par case ;
 - refuser, et rester sous un code.
 
@@ -744,9 +717,6 @@ function fdf_envoyer_un($code) {
 		'confirme' => null,
 		'signale' => null,
 	];
-	if (!$r['pseudo']) {
-		$d['pseudo'] = fdf_pseudo();
-	}
 	fdf_noter('Mail de consentement envoyé', $code);
 	return ['code' => $code, 'ok' => true, 'dossier' => fdf_admin_out(fdf_save($code, $d))];
 }
@@ -841,7 +811,6 @@ function fdf_moi_out($r) {
 		/* rien n'est choisi à la place de la personne */
 		'affichage' => $r['statut'] === 'valide' ? $r['affichage'] : '',
 		'champs' => fdf_champs_out($r['statut'] === 'valide' ? $r['champs'] : ''),
-		'pseudo' => $r['pseudo'],
 		'expire' => fdf_jour($r['token_expire']),
 		'palmares' => FDF_SITE_URL . '#/annuaire/' . $r['code'],
 		'contact' => FDF_CONTACT,
@@ -1201,9 +1170,6 @@ add_action('rest_api_init', function () {
 			$d['par'] = $q['statut'] === 'attente' ? '' : 'admin';
 			$noms = ['attente' => 'remis en attente', 'valide' => 'validé par un admin', 'refuse' => 'refusé, saisi par un admin'];
 			fdf_noter('Consentement ' . $noms[$q['statut']], $code);
-			if (!$avant || !$avant['pseudo']) {
-				$d['pseudo'] = fdf_pseudo();
-			}
 		}
 		if ($q->has_param('affichage') && in_array($q['affichage'], FDF_AFFICHAGES, true)) {
 			$d['affichage'] = $q['affichage'];
@@ -1267,11 +1233,6 @@ add_action('rest_api_init', function () {
 		$r = fdf_save($r['code'], $d);
 		fdf_noter('Choix de la personne : ' . ($d['statut'] === 'valide' ? 'accord' : 'refus'), $r['code'], '');
 		return fdf_moi_out($r);
-	});
-
-	$libre('POST', 'moi/pseudo', function (WP_REST_Request $q) {
-		$r = fdf_verifier($q);
-		return is_wp_error($r) ? $r : fdf_moi_out(fdf_save($r['code'], ['pseudo' => fdf_pseudo($r['pseudo'])]));
 	});
 
 	/* ---- palmarès public ---- */

@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { loadAll, chargerDirect, buildIndex } from './data.js'
+import { versClub } from './club.js'
 
 const DataCtx = createContext(null)
 
@@ -41,17 +42,14 @@ export function useData() {
   return ctx
 }
 
-/* Les vues des Flèches de France gardent leurs adresses d'origine. */
-export const VUES_FLECHES = ['presentation', 'carte', 'annuaire', 'defis', 'savoir', 'clubs', 'evolution']
-const ROUTES = [
-  'accueil', 'notre-club', 'organisations', 'paris-brest-paris', 'partenaires', 'calendrier', 'actualites', 'confidentialite',
-  ...VUES_FLECHES,
-]
+/* Le site ne contient que les Flèches de France, et la page sur les données
+   personnelles. Le reste est sur le site du club (club.js). */
+const ROUTES = ['presentation', 'carte', 'annuaire', 'defis', 'savoir', 'clubs', 'evolution', 'confidentialite']
 
 function parseHash() {
   const raw = window.location.hash.replace(/^#\/?/, '')
   const [view, ...rest] = raw.split('/')
-  if (!view) return { view: 'accueil', param: '' }
+  if (!view) return { view: 'presentation', param: '' }
   return { view: ROUTES.includes(view) ? view : 'introuvable', param: rest.join('/') || '' }
 }
 
@@ -65,6 +63,11 @@ export function useRoute() {
          lien « Aller au contenu » ramenait l'utilisateur sur la page
          d'accueil depuis n'importe quelle autre vue. */
       if (!window.location.hash.startsWith('#/')) return
+      const club = versClub(window.location.hash, document.documentElement.lang)
+      if (club) {
+        window.location.replace(club)
+        return
+      }
       setRoute(parseHash())
       /* Toute navigation remonte en haut de page, y compris les liens qui
          assignent window.location.hash directement (carte, annuaire, défis

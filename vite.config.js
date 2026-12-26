@@ -6,7 +6,7 @@ import tailwindcss from '@tailwindcss/vite'
    d'envoyer ses propres en-têtes : la règle est donc écrite dans la page. Elle
    n'est posée qu'à la construction, Vite ayant besoin de scripts en ligne
    pendant le développement.
-   - site du club : palmarès en direct, articles et leurs photos ;
+   - site du club : palmarès en direct ;
    - OpenStreetMap : fond de la carte (et l'essai de connexion qui le précède). */
 const CLUB = 'https://www.audax-club-parisien.com https://audax-club-parisien.com'
 const TUILES = 'https://tile.openstreetmap.org'
@@ -16,7 +16,7 @@ const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "style-src-elem 'self'",
   "style-src-attr 'unsafe-inline'",
-  `img-src 'self' data: ${CLUB} ${TUILES}`,
+  `img-src 'self' data: ${TUILES}`,
   "font-src 'self' data:",
   `connect-src 'self' ${CLUB} ${TUILES}`,
   "base-uri 'none'",

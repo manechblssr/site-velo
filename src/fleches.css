@@ -47,8 +47,8 @@
 .check__n { font-weight: 400; color: var(--muted); }
 
 .table--20 tbody tr { cursor: pointer; }
-.table--20 :is(th, td) { padding-inline: 0 18px; white-space: nowrap; }
-.table--20 :is(th, td):last-child { padding-right: 0; }
+.table-app.table--20 :is(th, td) { padding-inline: 0 18px; white-space: nowrap; }
+.table-app.table--20 :is(th, td):last-child { padding-right: 0; }
 .table--20 td { font-variant-numeric: tabular-nums; }
 .table--20 tbody th a { color: var(--ink); text-decoration: none; }
 .table--20 tbody tr:hover th a { color: var(--rouge); text-decoration: underline; text-underline-offset: 4px; }
@@ -94,7 +94,7 @@
   .table--20, .table--20 tbody { display: block; }
   .table--20 thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .table--20 tbody tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 16px; padding: 14px 0; border-bottom: 1px solid var(--lilas); }
-  .table--20 tbody :is(th, td) { padding: 0; border: 0; text-align: left; }
+  .table-app.table--20 tbody :is(th, td) { padding: 0; border: 0; text-align: left; }
   .table--20 tbody th { flex: 1 0 100%; font: 400 25px/1.35 var(--font-display); }
   .table--20 tbody th a { color: var(--bleu); }
   .table--20 td:nth-child(3) { flex: 1; }

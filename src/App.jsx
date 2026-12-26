@@ -1,13 +1,9 @@
 import { useEffect, useState } from 'react'
-import { DataProvider, useData, useRoute, VUES_FLECHES } from './lib/store.jsx'
+import { DataProvider, useData, useRoute } from './lib/store.jsx'
 import { makeT, LangContext } from './lib/i18n.js'
 import { setLocale } from './lib/data.js'
 import Header from './components/Header.jsx'
 import Footer from './components/Footer.jsx'
-import Accueil from './views/Accueil.jsx'
-import Rubrique from './views/Rubrique.jsx'
-import Actualites from './views/Actualites.jsx'
-import Calendrier from './views/Calendrier.jsx'
 import Confidentialite from './views/Confidentialite.jsx'
 import Introuvable from './views/Introuvable.jsx'
 import Presentation from './views/Presentation.jsx'
@@ -19,7 +15,7 @@ import Evolution from './views/Evolution.jsx'
 import EnSavoirPlus from './views/EnSavoirPlus.jsx'
 
 const TITRES = {
-  accueil: 'nav.accueil', calendrier: 'nav.calendrier', actualites: 'nav.actualites', confidentialite: 'nav.confidentialite',
+  confidentialite: 'nav.confidentialite',
   presentation: 'nav.presentation', carte: 'nav.carte', annuaire: 'nav.annuaire', defis: 'nav.defis',
   savoir: 'nav.savoir', clubs: 'nav.clubs', evolution: 'nav.evolution',
 }
@@ -47,17 +43,10 @@ function Shell() {
   useEffect(() => {
     document.documentElement.lang = lang
   }, [lang])
-  // les rubriques et les articles posent eux-mêmes leur titre
   useEffect(() => {
     const vue = TITRES[route.view]
     if (!vue) return
-    const nom = t(vue)
-    document.title =
-      route.view === 'accueil'
-        ? 'Audax Club Parisien'
-        : VUES_FLECHES.includes(route.view)
-          ? `${nom} | Flèches de France | Audax Club Parisien`
-          : `${nom} | Audax Club Parisien`
+    document.title = route.view === 'presentation' ? 'Flèches de France | Audax Club Parisien' : `${t(vue)} | Flèches de France | Audax Club Parisien`
   }, [route.view, route.param, lang]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // recherche de l'en-tête → annuaire pré-rempli (#/annuaire/q=…)
@@ -95,15 +84,7 @@ function Shell() {
     )
   }
 
-  const rubrique = (rub) => <Rubrique rub={rub} slug={route.param} lang={lang} />
   const vues = {
-    accueil: <Accueil lang={lang} data={data} />,
-    'notre-club': rubrique('notre-club'),
-    organisations: rubrique('organisations'),
-    'paris-brest-paris': rubrique('paris-brest-paris'),
-    partenaires: rubrique('partenaires'),
-    calendrier: <Calendrier lang={lang} />,
-    actualites: <Actualites lang={lang} id={route.param} />,
     confidentialite: <Confidentialite lang={lang} />,
     introuvable: <Introuvable lang={lang} />,
     presentation: <Presentation lang={lang} data={data} />,

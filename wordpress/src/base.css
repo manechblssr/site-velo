@@ -75,8 +75,6 @@
 #fdf-moi .fdf-option input { margin-top: 3px; }
 #fdf-moi .fdf-option b { display: block; font-size: 20px; line-height: 1.35; }
 #fdf-moi .fdf-option small { font-size: 17px; line-height: 1.45; color: var(--gris); }
-#fdf-moi .fdf-pseudo { margin: 16px 0 0; }
-#fdf-moi .fdf-pseudo b { font-size: 21px; }
 #fdf-moi .fdf-options ~ fieldset { margin-top: 20px; }
 #fdf-moi .fdf-apercu { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 20px; margin-bottom: 28px; padding: 18px 20px; background: #fff; border: 1.5px solid var(--lilas); }
 #fdf-moi .fdf-apercu b { font-size: 21px; }

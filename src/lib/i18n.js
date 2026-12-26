@@ -11,7 +11,6 @@ export const LANGS = [
 
 const DICT = {
   // navigation
-  'nav.accueil': ['Accueil', 'Home'],
   'nav.club': ['Notre club', 'Our club'],
   'nav.orgas': ['Nos organisations', 'Our events'],
   'nav.fleches': ['Flèches de France', 'Flèches de France'],

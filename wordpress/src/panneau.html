@@ -15,7 +15,7 @@
     const TRANCHES = [['', 'non renseignée'], ['e', 'moins de 20 ans'], ['d', '20 à 35 ans'], ['c', '35 à 50 ans'], ['b', '50 à 65 ans'], ['a', '65 ans et plus']]
     const STATUTS = { attente: 'Pas de réponse', valide: 'Accord', refuse: 'Refus' }
     const CHAMPS = [['club', 'Club'], ['dept', 'Département et pays'], ['age', 'Tranche d’âge']]
-    const AFFICHAGES = [['tout', 'Tout afficher'], ['choix', 'Le nom et les infos cochées'], ['pseudo', 'Un pseudonyme et les infos cochées']]
+    const AFFICHAGES = [['tout', 'Tout afficher'], ['choix', 'Le nom et les infos cochées']]
     const PAR_PAGE = 30
     const LOT_MAIL = 20
     const LOT_IMPORT = 500
@@ -111,7 +111,7 @@
     let nums = {}
     let infos = {}
     let parCode = new Map()
-    const DOSSIER_VIDE = { email: '', statut: 'attente', affichage: 'tout', champs: { club: false, dept: false, age: false }, pseudo: '' }
+    const DOSSIER_VIDE = { email: '', statut: 'attente', affichage: 'tout', champs: { club: false, dept: false, age: false } }
     const dossier = (code) => dossiers[code] || DOSSIER_VIDE
 
     function indexer() {
@@ -528,7 +528,7 @@
 
     function resume(d, p) {
       const c = d.affichage === 'tout' ? { club: true, dept: true, age: true } : d.champs
-      const bouts = [d.affichage === 'pseudo' ? '« ' + d.pseudo + ' »' : 'son nom']
+      const bouts = ['son nom']
       CHAMPS.forEach((x) => { if (c[x[0]]) bouts.push(x[1].toLowerCase()) })
       return bouts.join(', ')
     }
@@ -663,7 +663,7 @@
         }
       },
         h('fieldset', null, h('legend', null, 'Ce que la personne accepte'), AFFICHAGES.map((a) => h('label', null, h('input', { type: 'radio', name: 'affichage', value: a[0], checked: a[0] === d.affichage }), ' ' + a[1]))),
-        h('fieldset', null, h('legend', null, 'Infos en plus du nom ou du pseudonyme'), CHAMPS.map((x) => h('label', null, h('input', { type: 'checkbox', name: x[0], checked: d.champs[x[0]] }), ' ' + x[1]))),
+        h('fieldset', null, h('legend', null, 'Infos en plus du nom'), CHAMPS.map((x) => h('label', null, h('input', { type: 'checkbox', name: x[0], checked: d.champs[x[0]] }), ' ' + x[1]))),
         h('div.fdf-actions', null,
           h('button.fdf-btn.fdf-prim', { type: 'submit' }, d.statut === 'valide' ? 'Enregistrer' : 'Enregistrer son accord'),
           d.statut !== 'refuse' ? h('button.fdf-btn', { type: 'button', onclick: (e) => sauver(p.code, { statut: 'refuse' }, e.target) }, 'Enregistrer son refus') : null,

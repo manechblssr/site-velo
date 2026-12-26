@@ -3,9 +3,6 @@ name: Déployer sur GitHub Pages
 on:
   push:
     branches: [main]
-  # chaque nuit : titres des actualités et agenda du club
-  schedule:
-    - cron: '17 3 * * *'
   workflow_dispatch:
 
 # Aucun droit par défaut : chaque étape reçoit seulement ce qu'il lui faut.
@@ -37,11 +34,6 @@ jobs:
 
       - name: Installer les dépendances
         run: npm ci --ignore-scripts
-
-      # si le site du club ne répond pas, les fichiers du dépôt servent
-      - name: Lire les actualités et l'agenda du club
-        run: node scripts/importer-actu.mjs
-        continue-on-error: true
 
       - name: Construire
         run: npm run build

@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Site de l'Audax Club Parisien et des Flèches de France",
+  "description": "Site des Flèches de France de l'Audax Club Parisien",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -14,7 +14,6 @@
     "wp:construire": "node scripts/construire-wp.mjs",
     "wp": "node scripts/construire-wp.mjs && node scripts/wp-local.mjs",
     "test:wp": "node scripts/construire-wp.mjs && node scripts/test-wp.mjs",
-    "actu": "node scripts/importer-actu.mjs",
     "prepare": "git config core.hooksPath .githooks || exit 0"
   },
   "dependencies": {
@@ -27,17 +26,10 @@
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.11",
     "@vitejs/plugin-react": "^5.0.0",
-    "linkedom": "^0.18.15",
-    "sharp": "^0.35.6",
     "tailwindcss": "^4.1.11",
     "vite": "^7.0.0"
   },
   "allowScripts": {
     "esbuild@0.28.2": true
-  },
-  "overrides": {
-    "htmlparser2": {
-      "domutils": "^4.1.2"
-    }
   }
 }

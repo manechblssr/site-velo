@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { RUBRIQUES, cheminPage } from '../lib/pages-acp.js'
-import { lireActualites, titrePropre, dateLongue, useLecture } from '../lib/acp.js'
 import { makeT, pick } from '../lib/i18n.js'
 import { norm, fmt, fmtKm } from '../lib/data.js'
 import { useData } from '../lib/store.jsx'
@@ -14,34 +12,26 @@ const VUES_CHERCHEES = [
   ['evolution', 'nav.evolution', 'statistiques annee graphique statistics'],
   ['defis', 'nav.defis', 'complete pionnier or argent bronze combine'],
   ['savoir', 'nav.savoir', 'histoire 1954 history'],
-  ['calendrier', 'nav.calendrier', 'agenda dates brm depart'],
-  ['actualites', 'nav.actualites', 'nouvelles articles'],
   ['confidentialite', 'nav.confidentialite', 'rgpd consentement anonyme code nom'],
 ]
 
-/** Recherche dans tout le site : pages, Flèches, actualités, palmarès. */
+/** Recherche dans le site : pages, Flèches, palmarès. */
 export default function Recherche({ lang, fermer, onSearch }) {
   const L = pick(lang)
   const t = makeT(lang)
   const { data } = useData()
   const ref = useRef(null)
   const [q, setQ] = useState('')
-  const actus = useLecture('recherche-actus', lireActualites)
 
   useEffect(() => {
     const d = ref.current
     if (d && !d.open) d.showModal()
   }, [])
 
-  const pages = useMemo(() => {
-    const out = []
-    for (const [rub, r] of Object.entries(RUBRIQUES))
-      for (const [slug, , , fr, en] of r.pages)
-        out.push({ href: cheminPage(rub, slug), titre: L(fr, en), lieu: slug ? L(...r.titre) : '', cle: norm(`${fr} ${en} ${r.titre.join(' ')}`) })
-    for (const [vue, cle, mots] of VUES_CHERCHEES)
-      out.push({ href: `#/${vue}`, titre: t(cle), lieu: ['calendrier', 'actualites', 'confidentialite'].includes(vue) ? '' : 'Flèches de France', cle: norm(`${t(cle)} ${mots} fleches de france`) })
-    return out
-  }, [lang]) // eslint-disable-line react-hooks/exhaustive-deps
+  const pages = useMemo(
+    () => VUES_CHERCHEES.map(([vue, cle, mots]) => ({ href: `#/${vue}`, titre: t(cle), cle: norm(`${t(cle)} ${mots} fleches de france`) })),
+    [lang], // eslint-disable-line react-hooks/exhaustive-deps
+  )
 
   const mots = norm(q).split(/\s+/).filter(Boolean)
   const contient = (cle) => mots.every((m) => cle.includes(m))
@@ -54,13 +44,6 @@ export default function Recherche({ lang, fermer, onSearch }) {
             .filter((f) => contient(norm(`fleche paris ${f.nom}`)))
             .slice(0, mots.join('') === 'fleche' ? 3 : 5)
             .map((f) => ({ href: `#/carte/${f.id}`, titre: `Paris-${f.nom}`, lieu: fmtKm(f.km) })),
-        ],
-        [
-          L('Actualités', 'News'),
-          (actus.donnees?.liste ?? [])
-            .filter((a) => a.l === lang && contient(norm(a.t)))
-            .slice(0, 5)
-            .map((a) => ({ href: `#/actualites/${a.id}`, titre: titrePropre(a.t), lieu: dateLongue(a.d, lang) })),
         ],
       ].filter(([, liste]) => liste.length)
     : []

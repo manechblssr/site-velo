@@ -43,8 +43,8 @@ export default function Confidentialite({ lang }) {
           <h2>{L('Votre visite', 'Your visit')}</h2>
           <p>
             {L(
-              'Ce site ne pose pas de cookie et ne mesure pas l’audience. Il retient seulement la langue choisie, dans votre navigateur. GitHub, qui héberge ces pages, et le site du club, qui fournit le palmarès à jour et les actualités, reçoivent votre adresse IP. OpenStreetMap la reçoit aussi si vous ouvrez la carte interactive. Aucun autre site n’est appelé.',
-              'This site sets no cookies and does not track visits. It only remembers your language, in your own browser. GitHub, which hosts these pages, and the club’s website, which supplies the latest records and the news, receive your IP address. OpenStreetMap also receives it if you open the interactive map. No other site is contacted.',
+              'Ce site ne pose pas de cookie et ne mesure pas l’audience. Il retient seulement la langue choisie, dans votre navigateur. GitHub, qui héberge ces pages, et le site du club, qui fournit le palmarès à jour, reçoivent votre adresse IP. OpenStreetMap la reçoit aussi si vous ouvrez la carte interactive. Aucun autre site n’est appelé.',
+              'This site sets no cookies and does not track visits. It only remembers your language, in your own browser. GitHub, which hosts these pages, and the club’s website, which supplies the latest records, receive your IP address. OpenStreetMap also receives it if you open the interactive map. No other site is contacted.',
             )}
           </p>
         </div>

@@ -3,6 +3,7 @@ import Badge from '../components/Badge.jsx'
 import Icon from '../components/Icon.jsx'
 import Podium from '../components/Podium.jsx'
 import { makeT, useL, useLang, nomClub } from '../lib/i18n.js'
+import { pageClub } from '../lib/club.js'
 import { fmt, norm, nomComplet, downloadCSV } from '../lib/data.js'
 
 /* id · libellé FR · libellé EN · icône · phrase d'introduction FR · EN */
@@ -819,6 +820,7 @@ function Express({ defis }) {
 
 function Combine() {
   const L = useL()
+  const lang = useLang()
   return (
     <div className="prose">
       <h3 className="t-h3">{L('Le combiné des Flèches et des Relais', 'The Flèches and Relais combined')}</h3>
@@ -844,7 +846,7 @@ function Combine() {
       <p>
         <a
           className="btn btn--secondary"
-          href="#/organisations/relais-de-france"
+          href={pageClub('organisations/relais-de-france', lang)}
         >
           {L('Les Relais de France', 'The Relais de France')}
         </a>

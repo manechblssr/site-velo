@@ -1,5 +1,4 @@
-import { useMemo } from 'react'
-import { useLecture } from '../lib/acp.js'
+import { useEffect, useMemo, useState } from 'react'
 import { fmt } from '../lib/data.js'
 import { pick } from '../lib/i18n.js'
 
@@ -21,14 +20,24 @@ const NOMS = {
 
 export default function CarteFleches({ fleches, lang }) {
   const L = pick(lang)
-  const france = useLecture('france', () => fetch('./data/france.geojson').then((r) => r.json()))
+  const [france, setFrance] = useState(null)
+  useEffect(() => {
+    let vivant = true
+    fetch('./data/france.geojson')
+      .then((r) => r.json())
+      .then((g) => vivant && setFrance(g))
+      .catch(() => {}) // sans le contour, les Flèches restent lisibles
+    return () => {
+      vivant = false
+    }
+  }, [])
   const terre = useMemo(() => {
-    const g = france.donnees?.features?.[0]?.geometry
+    const g = france?.features?.[0]?.geometry
     if (!g) return ''
     return g.coordinates
       .map((poly) => poly.map((anneau) => 'M' + anneau.map(([lon, lat]) => xy([lat, lon]).map((n) => n.toFixed(1)).join(' ')).join('L') + 'Z').join(''))
       .join('')
-  }, [france.donnees])
+  }, [france])
   const [px, py] = xy(PARIS)
 
   return (

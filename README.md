@@ -1,6 +1,6 @@
-# Audax Club Parisien et Flèches de France
+# Flèches de France
 
-Site du club : présentation, organisations, Paris-Brest-Paris, calendrier, actualités, et le palmarès des Flèches de France (carte, palmarès individuel et par club, défis, évolution depuis 1954). En français et en anglais.
+Les pages Flèches de France de l'Audax Club Parisien : présentation et règlement, carte, palmarès individuel et par club, évolution depuis 1954, défis. En français et en anglais. Les autres rubriques du menu mènent au site du club (`src/lib/club.js`), les anciennes adresses aussi.
 
 En ligne : https://manechblssr.github.io/site-velo/
 
@@ -21,9 +21,6 @@ React 19, Vite 7, Tailwind CSS 4 et Leaflet. Aucune clé, aucun serveur à nous.
 | --- | --- | --- |
 | Palmarès embarqué, anonyme | `npm run data` (classeur du club, non versionné) ou `npm run publier -- --base <sauvegarde du panneau>` | à la main |
 | Palmarès du jour, et noms des personnes d'accord | module WordPress du club (`fdf/v1/public`) | en direct, dans les cinq minutes |
-| Pages du club | `node scripts/importer-acp.mjs` | à la main |
-| Titres des actualités et agenda | `npm run actu` | chaque nuit, par GitHub Actions |
-| Texte des actualités | site du club, lu par le navigateur | en direct |
 
 ## Le module WordPress
 
