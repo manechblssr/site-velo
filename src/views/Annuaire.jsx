@@ -4,7 +4,7 @@ import Fiche from '../components/Fiche.jsx'
 import Badge from '../components/Badge.jsx'
 import Icon from '../components/Icon.jsx'
 import { makeT, pick, nomClub } from '../lib/i18n.js'
-import { fmt, norm, nomComplet, downloadCSV, TRANCHES } from '../lib/data.js'
+import { fmt, norm, nomComplet, downloadCSV } from '../lib/data.js'
 import { useRoute } from '../lib/store.jsx'
 
 const PAR_PAGE = 25
@@ -16,7 +16,6 @@ const VIDE = {
   fleche: '',
   formule: '',
   sexe: '',
-  tranche: '',
   dept: '',
   pays: '',
   neo: false,
@@ -24,7 +23,7 @@ const VIDE = {
 }
 
 /* filtres regroupés dans le panneau « Filtres avancés » */
-const CLES_AVANCEES = ['fede', 'fleche', 'sexe', 'tranche', 'dept', 'pays', 'neo', 'complete']
+const CLES_AVANCEES = ['fede', 'fleche', 'sexe', 'dept', 'pays', 'neo', 'complete']
 
 
 export default function Annuaire({ lang, data, routeParam }) {
@@ -64,8 +63,7 @@ export default function Annuaire({ lang, data, routeParam }) {
     const depts = [...new Set(participants.map((p) => p.dept).filter(Boolean))].sort()
     const pays = [...new Set(participants.map((p) => p.pays).filter(Boolean))].sort()
     const clubNames = [...new Set(participants.map((p) => p.club).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'))
-    const tranches = TRANCHES.filter((x) => participants.some((p) => p.tranche === x.code))
-    return { annees, fedes, depts, pays, tranches, clubNames }
+    return { annees, fedes, depts, pays, clubNames }
   }, [homologations, participants])
 
   /* Club, fédération, département, pays, âge : connus seulement des personnes
@@ -107,7 +105,6 @@ export default function Annuaire({ lang, data, routeParam }) {
       const a = parId.get(p.id)
       if (!a) continue
       if (f.sexe && p.sexe !== f.sexe) continue
-      if (f.tranche && p.tranche !== f.tranche) continue
       if (f.club && norm(p.club) !== norm(f.club)) continue
       if (f.fede && p.fede !== f.fede) continue
       if (f.dept && p.dept !== f.dept) continue
@@ -342,22 +339,6 @@ export default function Annuaire({ lang, data, routeParam }) {
                 <option value="F">{L('Femmes', 'Women')}</option>
               </select>
             </div>
-
-            {options.tranches.length > 0 && <div className="toolbar__field">
-              <label htmlFor="an-tranche">{t('f.age')}</label>
-              <select
-                id="an-tranche"
-                value={f.tranche}
-                onChange={(e) => set('tranche', e.target.value)}
-              >
-                <option value="">{t('f.all')}</option>
-                {options.tranches.map((x) => (
-                  <option key={x.code} value={x.code}>
-                    {L(x.nom, x.en)}
-                  </option>
-                ))}
-              </select>
-            </div>}
 
             {options.depts.length > 0 && <div className="toolbar__field">
               <label htmlFor="an-dept">{t('f.dept')}</label>

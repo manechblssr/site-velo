@@ -90,7 +90,7 @@ function main() {
     parId.set(p.id, codes[cle])
     return {
       code: codes[cle], nom: p.nom, prenom: p.prenom, sexe: p.sexe === 'F' ? 'F' : 'H',
-      dept: p.dept === '?' ? '' : p.dept, pays: p.pays, tranche: p.tranche,
+      dept: p.dept === '?' ? '' : p.dept, pays: p.pays,
     }
   })
   const base = {

@@ -52,7 +52,7 @@
 § .fdf-champ :is(input, select, textarea):focus { border-color: var(--bleu); outline: 3px solid var(--rouge); outline-offset: 1px; }
 § legend { margin-bottom: 6px; font-size: 17px; font-weight: 500; line-height: 1.4; }
 § :is(input[type='checkbox'], input[type='radio']) { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--bleu); }
-§ :is(fieldset:not(.fdf-choix, .fdf-options), .fdf-cases) label { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; font-weight: 400; cursor: pointer; }
+§ :is(fieldset:not(.fdf-choix), .fdf-cases) label { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; font-weight: 400; cursor: pointer; }
 § .fdf-cases { display: flex; flex-wrap: wrap; gap: 0 28px; }
 
 /* messages */
@@ -67,15 +67,6 @@
 /* page de consentement */
 #fdf-moi { max-width: 720px; }
 #fdf-moi .fdf-encart > .fdf-nom { font: 400 32px/1.2 'ACP Titre', 'Arial Narrow', Impact, sans-serif; }
-#fdf-moi .fdf-options { display: grid; margin: 28px 0 8px; border-bottom: 1px solid var(--lilas); }
-#fdf-moi .fdf-options legend { margin-bottom: 12px; font: 400 27px/1.25 'ACP Titre', 'Arial Narrow', Impact, sans-serif; }
-#fdf-moi .fdf-option { display: flex; gap: 16px; margin: 0; padding: 16px 14px; border-top: 1px solid var(--lilas); cursor: pointer; }
-#fdf-moi .fdf-option:hover { background: var(--lilas-clair); }
-#fdf-moi .fdf-option:has(input:checked) { background: var(--lilas-clair); box-shadow: inset 4px 0 var(--rouge); }
-#fdf-moi .fdf-option input { margin-top: 3px; }
-#fdf-moi .fdf-option b { display: block; font-size: 20px; line-height: 1.35; }
-#fdf-moi .fdf-option small { font-size: 17px; line-height: 1.45; color: var(--gris); }
-#fdf-moi .fdf-options ~ fieldset { margin-top: 20px; }
 #fdf-moi .fdf-apercu { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 20px; margin-bottom: 28px; padding: 18px 20px; background: #fff; border: 1.5px solid var(--lilas); }
 #fdf-moi .fdf-apercu b { font-size: 21px; }
 #fdf-moi .fdf-apercu span { color: var(--gris); }

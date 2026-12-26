@@ -42,7 +42,6 @@ OUT = os.path.join(ROOT, "prive", "donnees")
 if hasattr(sys.stdout, "buffer"):
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 
-TODAY = dt.date(2026, 11, 12)          # date de référence des âges (colonne V du classeur)
 BUILD_DATE = dt.date(2026, 11, 14)
 
 # Référentiel officiel 2026 (site ACP) — CONSIGNES.md, section ÉTAPE 2.C
@@ -152,7 +151,6 @@ COORDS_DEPART = {
 PARIS = (48.8566, 2.3522)
 
 FORMULE_NOM = {"O": "Or", "A": "Argent", "B": "Bronze"}
-AGE_BANDS = [(65, "a"), (50, "b"), (35, "c"), (20, "d"), (0, "e")]
 
 # Codes département admis par l'onglet Departements du classeur
 DEPT_CODES = ({f"{i:02d}" for i in range(1, 20)} | {f"{i:02d}" for i in range(21, 96)}
@@ -214,14 +212,6 @@ def norm_key(name):
         t = t.replace(art, "")
     t = t.replace("SAINT", "ST")   # MONT ST MICHEL ↔ LE MONT SAINT MICHEL
     return t.replace(" ", "")
-
-def age_band(age):
-    for seuil, code in AGE_BANDS:
-        if age is None:
-            return ""
-        if age >= seuil:
-            return code
-    return "e"
 
 def load_sheets():
     print(f"Lecture de {XLSX} …")
@@ -532,7 +522,6 @@ def main():
         naissance = naiss.strftime("%Y-%m-%d") if isinstance(naiss, (dt.datetime, dt.date)) else s(naiss)
         date = row[5]
         date_s = date.strftime("%Y-%m-%d") if isinstance(date, (dt.datetime, dt.date)) else s(date)
-        age_f = num(row[40])
         records.append({
             "clef": s(row[0]), "np": s(row[1]), "annee": num(row[2], 0), "num": num(row[3]),
             "epreuve": fleche_ep, "dest": dest, "date": date_s, "formule": s(row[6]).upper(),
@@ -545,7 +534,7 @@ def main():
             "est2023": num(row[30], 0), "nb2023": num(row[31], 0),
             "est2024": num(row[32], 0), "nb2024": num(row[33], 0),
             "catKm": s(row[34]), "catDplus": s(row[35]), "thf": num(row[36]), "thup": num(row[38]),
-            "ageF": age_f, "catAge": s(row[41]), "dateMin": s(row[42]), "premiere": num(row[43], 0),
+            "dateMin": s(row[42]), "premiere": num(row[43], 0),
             "opf": num(row[44]), "dept": s(row[45]),
         })
     print(f"  {len(records)} homologations lues")
@@ -640,27 +629,13 @@ def main():
         km = sum(x["km"] for x in rows if isinstance(x["km"], (int, float)))
         dp = sum(x["dplus"] for x in rows if isinstance(x["dplus"], (int, float)))
         fo = Counter(x["formule"] for x in rows)
-        try:
-            naiss = dt.date.fromisoformat(rows[0]["naissance"])
-        except Exception:
-            naiss = None
-        age = round((TODAY - naiss).days / 365, 1) if naiss else None
         premiere = rows[0]["date"]
         derniere = rows[-1]["date"]
-        tranche = age_band(age)
-        # âge par homologation (col AO) / tranche par homologation (col AP)
-        for x in rows:
-            try:
-                x["ageF"] = round((dt.date.fromisoformat(x["date"]) - naiss).days / 365, 1) if naiss else None
-            except Exception:
-                x["ageF"] = None
-            x["catAge"] = age_band(x["ageF"]) if x["ageF"] is not None else ""
         participants.append({
             "id": p["id"], "nom": p["nom"], "prenom": p["prenom"], "sexe": p["sexe"],
             "naissance": rows[0]["naissance"],
             "pays": p["pays"], "dept": p["dept"],
             "code": p["code"], "club": p["club"], "fede": p["fede"],
-            "age": age, "tranche": tranche,
             "nb": len(rows), "km": round(km), "dplus": round(dp),
             "distinctes": len(dests), "dests": dests,
             "O": fo.get("O", 0), "A": fo.get("A", 0), "B": fo.get("B", 0),
@@ -676,7 +651,6 @@ def main():
     print("Écriture des homologations …")
     # index participant par (Nom, Prénom, Naissance) — la clé de regroupement exacte
     idx_part = {k: v["id"] for k, v in parts.items()}
-    # l'âge / la tranche par ligne sont recalculés ici (naissances connues)
     homos = []
     for r in records:
         pid = idx_part.get((r["nom"].upper(), r["prenom"], r["naissance"]))
@@ -684,7 +658,7 @@ def main():
             "pid": pid, "annee": r["annee"], "num": r["num"], "dest": r["dest"],
             "date": r["date"], "formule": r["formule"], "km": r["km"], "dplus": r["dplus"],
             "med": r["medaille"], "grp": 1 if r["groupee"] == "x" else 0,
-            "age": r["ageF"], "cat": r["catAge"], "opf": round(r["opf"], 4) if isinstance(r["opf"], float) else r["opf"],
+            "opf": round(r["opf"], 4) if isinstance(r["opf"], float) else r["opf"],
             "dept": r["dept"], "club": r["club"], "code": r["code"], "fede": r["fede"],
         })
 
@@ -858,7 +832,6 @@ def main():
             "participants": len(participants),
             "clubs": len(clubs),
             "annees": [years[0], years[-1]],
-            "ageRef": TODAY.isoformat(),
         },
         "fleches": fleches,
         "homologations": homos,
@@ -922,7 +895,6 @@ def main():
         print(f"  Médaille (col 20)     : {dict(Counter(r['medaille'] or '(vide)' for r in records))}")
         print(f"  Groupée (col 21)      : {dict(Counter(r['groupee'] or '(vide)' for r in records))}")
         print(f"  Département (col 46)  : {dict(Counter(r['dept'] or '(vide)' for r in records).most_common(6))}")
-        print(f"  Tranches d'âge        : {dict(Counter(p['tranche'] for p in participants))}")
         print(f"  OPF (col 45) somme    : {round(sum(r['opf'] for r in records if isinstance(r['opf'], (int, float))), 2)}")
         print(f"  Dept final (post-XLOOKUP) : {dict(Counter(r['dept'] or '(inconnu)' for r in records).most_common(8))}")
     print(f"\nDonnées écrites dans {OUT}")

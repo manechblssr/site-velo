@@ -43,9 +43,9 @@ add_action('init', function () {
 	$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 	$pdo->exec('PRAGMA journal_mode = MEMORY');
 	$pdo->beginTransaction();
-	$q = $pdo->prepare('INSERT INTO ' . fdf_t('flechards') . ' (code, nom, prenom, sexe, dept, pays, tranche) VALUES (?,?,?,?,?,?,?)');
+	$q = $pdo->prepare('INSERT INTO ' . fdf_t('flechards') . ' (code, nom, prenom, sexe, dept, pays) VALUES (?,?,?,?,?,?)');
 	foreach ($base['flechards'] as $p) {
-		$q->execute([$p['code'], $p['nom'], $p['prenom'], $p['sexe'], $p['dept'], $p['pays'], $p['tranche']]);
+		$q->execute([$p['code'], $p['nom'], $p['prenom'], $p['sexe'], $p['dept'], $p['pays']]);
 	}
 	$q = $pdo->prepare('INSERT INTO ' . fdf_t('homologations') . ' (code, saison, fleche, formule, jour, num, club, club_code, fede, med, grp) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
 	foreach ($base['homologations'] as $h) {

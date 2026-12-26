@@ -12,8 +12,6 @@
     }, window.FDF || {})
     const racine = document.getElementById('fdf-moi')
     const zone = racine.querySelector('[data-zone="contenu"]')
-    const CHAMPS = [['club', 'mon club'], ['dept', 'mon département et mon pays'], ['age', 'ma tranche d’âge']]
-    const AGES = { a: '65 ans et plus', b: '50 à 65 ans', c: '35 à 50 ans', d: '20 à 35 ans', e: 'moins de 20 ans' }
 
     /* Le jeton est après « # » : il n'est jamais envoyé au serveur dans
        l'adresse. On l'enlève aussitôt de la barre d'adresse et on le garde
@@ -63,7 +61,6 @@
 
     let D = null
     let email = sessionStorage.getItem('fdf-e') || ''
-    let choix = { affichage: '', champs: {} }
 
     /* Affiche une étape et place le lecteur d'écran sur son titre. */
     function montrer(...enfants) {
@@ -129,57 +126,35 @@
         h('p', null, 'Ce lien est désactivé et rien ne sera affiché. Si vous avez roulé des Flèches de France, écrivez à ', h('a', { href: 'mailto:' + CFG.contact }, CFG.contact), ' pour recevoir le vôtre.'))
     }
 
-    /* La ligne du palmarès, telle que le public la verra. */
-    function apercu() {
-      const i = D.ident
-      const c = choix.affichage === 'tout' ? { club: true, dept: true, age: true } : choix.champs
-      const infos = [c.club ? i.club : '', c.dept ? [i.dept, i.pays].filter(Boolean).join(', ') : '', c.age ? AGES[i.tranche] : ''].filter(Boolean)
-      return [
-        h('b', null, choix.affichage ? i.nom + ' ' + i.prenom : D.code),
-        h('span', null, infos.join(', ') || (choix.affichage ? 'aucune autre information' : 'votre code, sans autre information')),
-        h('span', null, pl(i.nb, 'Flèche') + ', ' + fmt(i.km) + ' km')
-      ]
+    /* Une ligne du palmarès, telle que le public la voit. */
+    function ligne(nom, ...infos) {
+      return h('div.fdf-apercu', null,
+        h('b', null, nom),
+        h('span', null, infos.filter(Boolean).join(', ')),
+        h('span', null, pl(D.ident.nb, 'Flèche') + ', ' + fmt(D.ident.km) + ' km'))
     }
 
+    /* Tout ou rien : le nom, le club, le département et le pays, ou le code. */
     function rendre(enregistre) {
       const i = D.ident
-      const vueApercu = h('div.fdf-apercu', { 'aria-live': 'polite' })
-      const cases = h('fieldset', null, h('legend', null, 'Et aussi'), CHAMPS.map((x) => h('label', null,
-        h('input', { type: 'checkbox', checked: Boolean(choix.champs[x[0]]), onchange: (e) => { choix.champs[x[0]] = e.target.checked; suivre() } }), ' ' + x[1])))
-      const manque = h('p.fdf-message.ko', { role: 'alert', hidden: true }, 'Choisissez d’abord une des deux options.')
-      const options = [
-        ['tout', 'Tout afficher', 'Nom, prénom, club, département et tranche d’âge.'],
-        ['choix', 'Mon nom, et ce que je coche', 'Vous choisissez les autres informations une par une.']
-      ].map((o) => h('label.fdf-option', null,
-        h('input', { type: 'radio', name: 'fdf-aff', value: o[0], checked: choix.affichage === o[0], onchange: () => { choix.affichage = o[0]; suivre() } }),
-        h('span', null, h('b', null, o[1]), h('small', null, o[2]))))
-      function suivre() {
-        vueApercu.replaceChildren(...apercu())
-        cases.hidden = !choix.affichage || choix.affichage === 'tout'
-        if (choix.affichage) manque.hidden = true
-      }
-      suivre()
-      function demander() {
-        manque.hidden = false
-        zone.querySelector('.fdf-options input').focus()
-      }
+      const accord = D.statut === 'valide'
       const repondu = D.statut !== 'attente'
+      const repondre = (decision) => (e) => agir(e.target, () => api('choix', { decision }).then(fini))
       montrer(
         h('h2', null, 'Bonjour ' + i.prenom),
-        repondu ? h('p.fdf-message.' + (D.statut === 'valide' ? 'ok' : 'neutre'), { role: enregistre ? 'status' : null },
-          D.statut === 'valide'
-            ? 'Votre choix est enregistré. Le palmarès le montre dans les cinq minutes.'
+        repondu ? h('p.fdf-message.' + (accord ? 'ok' : 'neutre'), { role: enregistre ? 'status' : null },
+          accord
+            ? 'Votre accord est enregistré. Le palmarès affiche votre nom dans les cinq minutes.'
             : 'Votre refus est enregistré. Le palmarès ne montre que votre code, ' + D.code + '.') : null,
         h('p', null, 'Vous avez ' + pl(i.nb, 'Flèche') + ' au palmarès, soit ' + fmt(i.km) + ' km. ' +
-          (D.statut === 'valide' ? '' : 'Pour le public, elles sont au nom de code ' + D.code + ', tiré au hasard. ') +
-          'Choisissez ci-dessous ce que le site affiche.'),
-        h('fieldset.fdf-options', null, h('legend', null, 'Ce que le site affiche'), options),
-        cases,
-        h('h3', null, 'Le public verra'), vueApercu,
-        manque,
+          (accord ? 'Elles sont affichées à votre nom.' : 'Pour le public, elles sont au nom de code ' + D.code + ', tiré au hasard.' + (repondu ? '' : ' Acceptez-vous que votre nom le remplace ?'))),
+        h('h3', null, accord ? 'Avec votre accord, le public voit' : 'Si vous acceptez, le public verra'),
+        ligne(i.nom + ' ' + i.prenom, i.club, i.dept ? 'département ' + i.dept : '', i.pays),
+        h('h3', null, accord ? 'Si vous le retirez, il verra' : repondu ? 'Aujourd’hui, il voit' : 'Si vous refusez, il verra'),
+        ligne(accord ? 'Un nouveau code' : D.code),
         h('div.fdf-actions', null,
-          h('button.fdf-btn.fdf-prim', { type: 'button', onclick: (e) => !choix.affichage ? demander() : agir(e.target, () => api('choix', { decision: 'valide', affichage: choix.affichage, champs: choix.champs }).then(fini)) }, D.statut === 'valide' ? 'Enregistrer' : 'Je suis d’accord'),
-          D.statut === 'refuse' ? null : h('button.fdf-btn', { type: 'button', onclick: (e) => agir(e.target, () => api('choix', { decision: 'refuse' }).then(fini)) }, D.statut === 'valide' ? 'Retirer mon accord' : 'Je refuse, garder mon code')),
+          accord ? null : h('button.fdf-btn.fdf-prim', { type: 'button', onclick: repondre('valide') }, 'J’accepte, afficher mon nom'),
+          D.statut === 'refuse' ? null : h('button.fdf-btn', { type: 'button', onclick: repondre('refuse') }, accord ? 'Retirer mon accord' : 'Je refuse, garder mon code')),
         repondu ? h('p', null, h('a', { href: D.palmares, target: '_blank', rel: 'noopener' }, 'Voir ma ligne sur le palmarès')) : null,
         h('h3', null, 'Bon à savoir'),
         h('ul', null,
@@ -192,13 +167,11 @@
 
     function ouvrir(r) {
       D = r
-      choix = { affichage: r.affichage || '', champs: Object.assign({}, r.champs) }
       if (r.confirme) rendre()
       else etapeConfirmer()
     }
     function fini(r) {
       D = r
-      choix = { affichage: r.affichage || '', champs: Object.assign({}, r.champs) }
       rendre(true)
     }
 

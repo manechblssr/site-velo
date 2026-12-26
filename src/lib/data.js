@@ -92,7 +92,6 @@ export function deplier(pub, ref) {
       fede: i.fede ?? '',
       dept: i.dept ?? '',
       pays: i.pays ?? '',
-      tranche: i.tranche ?? '',
       nb: x.f.length,
       km: 0,
       dplus: 0,
@@ -228,24 +227,10 @@ export const FORMULES = [
   { code: 'B', nom: 'Bronze', en: 'Bronze' },
 ]
 
-export const TRANCHES = [
-  { code: 'a', nom: '65 ans et plus', en: '65 and over' },
-  { code: 'b', nom: '50 à 65 ans', en: '50 to 65' },
-  { code: 'c', nom: '35 à 50 ans', en: '35 to 50' },
-  { code: 'd', nom: '20 à 35 ans', en: '20 to 35' },
-  { code: 'e', nom: 'moins de 20 ans', en: 'under 20' },
-]
-
 /** Nom d'une formule dans la langue courante. */
 export function nomFormule(code, lang) {
   const f = FORMULES.find((x) => x.code === code)
   return f ? (lang === 'en' ? f.en : f.nom) : null
-}
-
-/** Libellé d'une tranche d'âge dans la langue courante. */
-export function nomTranche(code, lang) {
-  const t = TRANCHES.find((x) => x.code === code)
-  return t ? (lang === 'en' ? t.en : t.nom) : null
 }
 
 function cell(v) {

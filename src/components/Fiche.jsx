@@ -3,7 +3,7 @@ import PagePleine from './PagePleine.jsx'
 import Badge, { NOM, NOM_EN } from './Badge.jsx'
 import RoueFleches from './RoueFleches.jsx'
 import { makeT, pick, nomClub } from '../lib/i18n.js'
-import { fmt, fmtDate, nomComplet, downloadCSV, nomTranche } from '../lib/data.js'
+import { fmt, fmtDate, nomComplet, downloadCSV } from '../lib/data.js'
 
 /* La fiche d'un fléchard, sur toute la page : la roue des 20 Flèches d'un côté,
    son palmarès en une phrase de l'autre, puis ses saisons. */
@@ -112,9 +112,7 @@ export default function Fiche({ lang, data, participant, onFleche, onClose }) {
             )}
           </p>
 
-          {(p.club || (p.tranche && nomTranche(p.tranche, lang))) && (
-            <p>{[p.club && nomClub(p.club, lang), p.fede, p.tranche && nomTranche(p.tranche, lang)].filter(Boolean).join(', ')}</p>
-          )}
+          {p.club && <p>{[nomClub(p.club, lang), p.fede].filter(Boolean).join(', ')}</p>}
           {p.anonyme && (
             <p className="fp__code">
               {L('Ce fléchard apparaît sous un code tant qu’il n’a pas accepté que son nom soit affiché. ', 'This rider appears as a code until they agree to show their name. ')}

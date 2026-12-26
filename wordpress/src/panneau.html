@@ -12,10 +12,7 @@
     }, window.FDF || {})
     const FLECHES = /*@@FLECHES@@*/[]
     const FORMULES = [['O', 'Or'], ['A', 'Argent'], ['B', 'Bronze']]
-    const TRANCHES = [['', 'non renseignée'], ['e', 'moins de 20 ans'], ['d', '20 à 35 ans'], ['c', '35 à 50 ans'], ['b', '50 à 65 ans'], ['a', '65 ans et plus']]
     const STATUTS = { attente: 'Pas de réponse', valide: 'Accord', refuse: 'Refus' }
-    const CHAMPS = [['club', 'Club'], ['dept', 'Département et pays'], ['age', 'Tranche d’âge']]
-    const AFFICHAGES = [['tout', 'Tout afficher'], ['choix', 'Le nom et les infos cochées']]
     const PAR_PAGE = 30
     const LOT_MAIL = 20
     const LOT_IMPORT = 500
@@ -111,7 +108,7 @@
     let nums = {}
     let infos = {}
     let parCode = new Map()
-    const DOSSIER_VIDE = { email: '', statut: 'attente', affichage: 'tout', champs: { club: false, dept: false, age: false } }
+    const DOSSIER_VIDE = { email: '', statut: 'attente' }
     const dossier = (code) => dossiers[code] || DOSSIER_VIDE
 
     function indexer() {
@@ -256,7 +253,7 @@
       if (!f) return ficheZone.replaceChildren(h('div.fdf-vide', null, h('p', null, 'Choisissez un fléchard dans la liste pour voir et compléter son palmarès.')))
       const p = f.flechard
       const d = f.dossier || DOSSIER_VIDE
-      const infosP = [p.sexe === 'F' ? 'femme' : 'homme', p.dept ? 'département ' + p.dept : '', p.pays, p.tranche ? (TRANCHES.find((t) => t[0] === p.tranche) || [])[1] : ''].filter(Boolean).join(', ')
+      const infosP = [p.sexe === 'F' ? 'femme' : 'homme', p.dept ? 'département ' + p.dept : '', p.pays].filter(Boolean).join(', ')
       ficheZone.replaceChildren(
         h('header', null,
           h('div', null, h('h3', { tabIndex: -1 }, nomDe(p)), h('p.fdf-aide', null, infosP)),
@@ -264,7 +261,7 @@
         ),
         h('p.fdf-ligne-etat', null,
           h('span.fdf-reponse.' + d.statut, null, STATUTS[d.statut] + '.'),
-          d.statut === 'valide' ? ' Le site affiche : ' + resume(d, p) + '. ' : ' Le site affiche seulement le code. ',
+          d.statut === 'valide' ? ' Le site affiche son nom, son prénom, son club, son département et son pays. ' : ' Le site affiche seulement le code. ',
           h('button.fdf-lien', { type: 'button', onclick: () => { vue.qc = p.code; vue.filtre = ''; vue.page = 1; vue.ouvert = p.code; chercheC.value = p.code; ouvrir('consentements') } }, 'Voir le consentement')
         ),
         vue.identite === true
@@ -378,7 +375,7 @@
     }
 
     function formIdentite(p) {
-      const v = p || { nom: '', prenom: '', sexe: 'H', dept: '', pays: 'FRANCE', tranche: '' }
+      const v = p || { nom: '', prenom: '', sexe: 'H', dept: '', pays: 'FRANCE' }
       const form = h('form.fdf-form', {
         onsubmit: (e) => {
           e.preventDefault()
@@ -403,7 +400,6 @@
         h('fieldset.fdf-choix', null, h('legend', null, 'Palmarès'), [['F', 'Femmes'], ['H', 'Hommes']].map((s) => h('label', null, h('input', { type: 'radio', name: 'sexe', value: s[0], checked: s[0] === v.sexe }), h('span', null, s[1])))),
         h('label.fdf-champ.fdf-court', null, 'Département', h('input', { name: 'dept', value: v.dept, autocomplete: 'off' })),
         h('label.fdf-champ', null, 'Pays', h('input', { name: 'pays', value: v.pays, autocomplete: 'off' })),
-        h('label.fdf-champ', null, 'Tranche d’âge', h('select', { name: 'tranche' }, TRANCHES.map((t) => h('option', { value: t[0], selected: t[0] === v.tranche }, t[1])))),
         h('div.fdf-actions', null,
           h('button.fdf-btn.fdf-prim', { type: 'submit' }, p ? 'Enregistrer' : 'Créer la fiche'),
           h('button.fdf-btn', { type: 'button', onclick: () => { vue.identite = false; rendreFiche() } }, 'Annuler'))
@@ -526,12 +522,6 @@
       ['signale', 'À vérifier', (d) => d.signale]
     ]
 
-    function resume(d, p) {
-      const c = d.affichage === 'tout' ? { club: true, dept: true, age: true } : d.champs
-      const bouts = ['son nom']
-      CHAMPS.forEach((x) => { if (c[x[0]]) bouts.push(x[1].toLowerCase()) })
-      return bouts.join(', ')
-    }
     function histoire(d) {
       if (d.statut !== 'attente') return (d.par === 'personne' ? 'Répondu par la personne' : 'Saisi par un responsable') + (d.repondu ? ' le ' + fdate(d.repondu) : '')
       if (d.signale) return '« Ce n’est pas moi », signalé le ' + fdate(d.signale) + '. Vérifiez l’adresse avant de renvoyer un mail.'
@@ -578,7 +568,7 @@
       const relances = cibles(true).length - neufs
       envoiC.replaceChildren(h('div.fdf-encart', null,
         h('b', null, 'Demander leur accord aux fléchards'),
-        h('p', null, 'Chacun reçoit par mail un lien personnel, et choisit lui-même ce que le site affiche. Sans réponse, il reste sous son code.'),
+        h('p', null, 'Chacun reçoit par mail un lien personnel, et accepte ou refuse que son nom remplace son code. Sans réponse, il garde son code.'),
         h('div.fdf-actions', null,
           h('button.fdf-btn.fdf-prim', { type: 'button', disabled: !neufs, onclick: () => envoyerTous(false) }, neufs ? 'Envoyer ' + pl(neufs, 'mail') : 'Aucun mail à envoyer'),
           relances ? h('button.fdf-btn', { type: 'button', onclick: () => envoyerTous(true) }, 'Relancer ' + pl(relances, 'personne') + ' sans réponse') : null)
@@ -647,7 +637,7 @@
         h('button.fdf-tete', { type: 'button', 'aria-expanded': String(ouvert), onclick: () => { vue.ouvert = ouvert ? null : p.code; rendreListeC() } },
           h('b', null, nomDe(p)),
           h('span.fdf-reponse.' + (d.signale ? 'refuse' : d.statut), null, d.signale ? 'À vérifier' : STATUTS[d.statut]),
-          h('span.fdf-suite', null, d.statut === 'valide' ? 'Affiche ' + resume(d, p) : histoire(d)),
+          h('span.fdf-suite', null, histoire(d)),
           h('code', null, p.code)),
         ouvert ? detailDossier(p, d) : null)
     }
@@ -655,20 +645,12 @@
     function detailDossier(p, d) {
       const mail = h('input', { type: 'email', value: d.email, placeholder: 'prenom.nom@exemple.fr', autocomplete: 'off' })
       const peutEnvoyer = mailOk(d.email) && d.statut === 'attente'
-      const choix = h('form.fdf-form', {
-        onsubmit: (e) => {
-          e.preventDefault()
-          const f = new FormData(choix)
-          sauver(p.code, { statut: 'valide', affichage: f.get('affichage'), champs: Object.fromEntries(CHAMPS.map((x) => [x[0], f.has(x[0])])) }, e.submitter)
-        }
-      },
-        h('fieldset', null, h('legend', null, 'Ce que la personne accepte'), AFFICHAGES.map((a) => h('label', null, h('input', { type: 'radio', name: 'affichage', value: a[0], checked: a[0] === d.affichage }), ' ' + a[1]))),
-        h('fieldset', null, h('legend', null, 'Infos en plus du nom'), CHAMPS.map((x) => h('label', null, h('input', { type: 'checkbox', name: x[0], checked: d.champs[x[0]] }), ' ' + x[1]))),
+      const choix = h('div', null,
+        h('p.fdf-aide', null, 'Un accord affiche son nom, son prénom, son club, son département et son pays. Un refus garde seulement le code.'),
         h('div.fdf-actions', null,
-          h('button.fdf-btn.fdf-prim', { type: 'submit' }, d.statut === 'valide' ? 'Enregistrer' : 'Enregistrer son accord'),
+          d.statut !== 'valide' ? h('button.fdf-btn.fdf-prim', { type: 'button', onclick: (e) => sauver(p.code, { statut: 'valide' }, e.target) }, 'Enregistrer son accord') : null,
           d.statut !== 'refuse' ? h('button.fdf-btn', { type: 'button', onclick: (e) => sauver(p.code, { statut: 'refuse' }, e.target) }, 'Enregistrer son refus') : null,
-          d.statut !== 'attente' ? h('button.fdf-lien', { type: 'button', onclick: (e) => sauver(p.code, { statut: 'attente' }, e.target) }, 'Remettre en attente') : null)
-      )
+          d.statut !== 'attente' ? h('button.fdf-lien', { type: 'button', onclick: (e) => sauver(p.code, { statut: 'attente' }, e.target) }, 'Remettre en attente') : null))
       return h('div.fdf-detail', null,
         h('p.fdf-aide', null, [p.club, pl(p.nb, 'Flèche'), histoire(d)].filter(Boolean).join('. ') + '. ',
           h('button.fdf-lien', { type: 'button', onclick: () => { ouvrir('palmares'); ouvrirFiche(p.code) } }, 'Ouvrir son palmarès')),

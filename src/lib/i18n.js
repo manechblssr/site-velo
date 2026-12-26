@@ -11,13 +11,6 @@ export const LANGS = [
 
 const DICT = {
   // navigation
-  'nav.club': ['Notre club', 'Our club'],
-  'nav.orgas': ['Nos organisations', 'Our events'],
-  'nav.fleches': ['Flèches de France', 'Flèches de France'],
-  'nav.pbp': ['Paris-Brest-Paris', 'Paris-Brest-Paris'],
-  'nav.calendrier': ['Calendrier', 'Calendar'],
-  'nav.actualites': ['Actualités', 'News'],
-  'nav.partenaires': ['Partenaires', 'Partners'],
   'nav.presentation': ['Présentation et règlement', 'Overview and rules'],
   'nav.carte': ['Carte interactive', 'Interactive map'],
   'nav.palmares': ['Palmarès', 'Records'],
@@ -47,7 +40,6 @@ const DICT = {
   'f.fleche': ['Flèche', 'Flèche'],
   'f.formule': ['Formule', 'Formula'],
   'f.sexe': ['Sexe', 'Gender'],
-  'f.age': ["Tranche d'âge", 'Age band'],
   'f.dept': ['Département', 'Department'],
   'f.pays': ['Pays', 'Country'],
   'f.neo': ['Néophytes', 'First-timers'],
@@ -69,7 +61,6 @@ const DICT = {
   't.club': ['Club', 'Club'],
   't.fede': ['Fédération', 'Federation'],
   't.sexe': ['Sexe', 'Gender'],
-  't.age': ['Âge', 'Age'],
   't.nb': ['Flèches', 'Flèches'],
   't.distinctes': ['Distinctes', 'Distinct'],
   't.km': ['Km', 'Km'],

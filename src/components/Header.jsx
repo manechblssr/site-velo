@@ -1,23 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRoute } from '../lib/store.jsx'
-import { pageClub } from '../lib/club.js'
 import { makeT, LANGS } from '../lib/i18n.js'
 import Icon from './Icon.jsx'
 import Recherche from './Recherche.jsx'
 import { VUES_PALMARES } from './PalmaresNav.jsx'
 
-/* Le menu du club, dans l'ordre de son site. Seules les Flèches sont ici : les
-   autres rubriques mènent au site du club. */
-export const MENU = [
-  ['notre-club', 'nav.club'],
-  ['organisations', 'nav.orgas'],
-  ['presentation', 'nav.fleches'],
-  ['paris-brest-paris', 'nav.pbp'],
-  ['calendrier', 'nav.calendrier'],
-  ['actualites', 'nav.actualites'],
-  ['partenaires', 'nav.partenaires'],
-]
-
+/* Le site ne contient que les Flèches de France : le menu n'a que leurs pages. */
 export const VUES = [
   ['presentation', 'nav.presentation'],
   ['carte', 'nav.carte'],
@@ -27,7 +15,6 @@ export const VUES = [
 ]
 export const INSCRIPTION = 'https://myaccount.audax-club-parisien.com'
 
-export const lienMenu = (vue, lang) => (vue === 'presentation' ? '#/presentation' : pageClub(vue, lang))
 /* l'onglet « Palmarès » couvre l'annuaire, les clubs et l'évolution annuelle */
 const dansFleches = (vue, courante) => vue === courante || (vue === 'annuaire' && VUES_PALMARES.includes(courante))
 
@@ -97,13 +84,13 @@ export default function Header({ lang, setLang, onSearch }) {
 
       <header className="entete">
         <div className="wrap entete__in">
-          <a className="entete__logo" href={pageClub('accueil', lang)} aria-label={lang === 'en' ? 'Audax Club Parisien, club website' : 'Audax Club Parisien, site du club'}>
+          <a className="entete__logo" href="#/presentation" aria-label={lang === 'en' ? 'Audax Club Parisien, Flèches de France, home' : 'Audax Club Parisien, Flèches de France, accueil'}>
             <img src="./assets/logo-acp-2022.webp" alt="" width="99" height="56" />
           </a>
 
           <nav className="entete__menu" aria-label={lang === 'en' ? 'Main menu' : 'Menu principal'}>
-            {MENU.map(([vue, cle]) => (
-              <a key={vue} href={lienMenu(vue, lang)} aria-current={vue === 'presentation' ? 'true' : undefined}>
+            {VUES.map(([vue, cle]) => (
+              <a key={vue} href={`#/${vue}`} aria-current={dansFleches(vue, route.view) ? 'page' : undefined}>
                 {t(cle)}
               </a>
             ))}
@@ -115,6 +102,9 @@ export default function Header({ lang, setLang, onSearch }) {
               <span>{t('nav.search')}</span>
             </button>
             <Langues lang={lang} setLang={setLang} />
+            <a className="btn btn--rouge" href={INSCRIPTION} target="_blank" rel="noreferrer">
+              {lang === 'en' ? 'Sign up' : 'S’inscrire'}
+            </a>
             <button
               ref={boutonRef}
               type="button"
@@ -132,45 +122,23 @@ export default function Header({ lang, setLang, onSearch }) {
           <nav className="volet" id="menu-mobile" ref={menuRef} aria-label={lang === 'en' ? 'Main menu' : 'Menu principal'}>
             <div className="wrap">
               <ul className="volet__liste">
-                {MENU.map(([vue, cle]) => (
+                {VUES.map(([vue, cle]) => (
                   <li key={vue}>
-                    <a href={lienMenu(vue, lang)} aria-current={vue === 'presentation' ? 'true' : undefined} onClick={() => setOuvert(false)}>
+                    <a href={`#/${vue}`} aria-current={dansFleches(vue, route.view) ? 'page' : undefined} onClick={() => setOuvert(false)}>
                       {t(cle)}
                     </a>
-                    {vue === 'presentation' && (
-                      <ul>
-                        {VUES.map(([v, c]) => (
-                          <li key={v}>
-                            <a href={`#/${v}`} aria-current={dansFleches(v, route.view) ? 'page' : undefined} onClick={() => setOuvert(false)}>
-                              {t(c)}
-                            </a>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
                   </li>
                 ))}
               </ul>
+              <a className="btn btn--rouge" href={INSCRIPTION} target="_blank" rel="noreferrer">
+                {lang === 'en' ? 'Sign up for a Flèche' : 'S’inscrire à une Flèche'}
+              </a>
               <Langues lang={lang} setLang={setLang} />
             </div>
           </nav>
         )}
       </header>
 
-      <div className="bande">
-        <div className="wrap bande__in">
-          <nav aria-label="Flèches de France" className="bande__liens">
-            {VUES.map(([vue, cle]) => (
-              <a key={vue} href={`#/${vue}`} aria-current={dansFleches(vue, route.view) ? 'page' : undefined}>
-                {t(cle)}
-              </a>
-            ))}
-          </nav>
-          <a className="btn btn--rouge" href={INSCRIPTION} target="_blank" rel="noreferrer">
-            {lang === 'en' ? 'Sign up for a Flèche' : 'S’inscrire à une Flèche'}
-          </a>
-        </div>
-      </div>
 
       {cherche && <Recherche lang={lang} fermer={() => setCherche(false)} onSearch={onSearch} />}
     </>

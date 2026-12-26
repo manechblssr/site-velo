@@ -129,21 +129,14 @@ async function main() {
   const rep = await appel('GET', 'public', null, { anonyme: true })
   verifier('en-têtes : cache de 5 minutes, lisible par le site GitHub', rep.entetes.get('cache-control') === 'public, max-age=300' && rep.entetes.get('access-control-allow-origin') === '*', `${rep.entetes.get('cache-control')} ${rep.entetes.get('access-control-allow-origin')}`)
 
-  const avec = base.flechards.filter((p) => base.homologations.some((h) => h.code === p.code && h.club && h.fede) && p.dept && p.tranche).slice(0, 4).map((p) => p.code)
-  const choix = [
-    { affichage: 'tout', champs: { club: false, dept: false, age: false } },
-    { affichage: 'choix', champs: { club: false, dept: false, age: false } },
-    { affichage: 'choix', champs: { club: false, dept: true, age: true } },
-  ]
+  const avec = base.flechards.filter((p) => base.homologations.some((h) => h.code === p.code && h.club && h.fede) && p.dept && p.pays).slice(0, 4).map((p) => p.code)
   const consent = {}
-  for (const [i, c] of choix.entries()) {
-    const r = await appel('POST', 'admin/dossier', { code: avec[i], statut: 'valide', ...c })
-    consent[avec[i]] = r.json.dossier
-  }
+  for (const code of avec.slice(0, 3)) consent[code] = (await appel('POST', 'admin/dossier', { code, statut: 'valide' })).json.dossier
   verifier('avec trois accords : identique', !ecart(await recu(), attendu(base, consent)), ecart(await recu(), attendu(base, consent)))
   const identifies = (await publique()).flechards.filter((p) => p.i)
   verifier('seules ces trois personnes sont identifiées', identifies.length === 3)
-  verifier('rien de coché : le nom et le prénom, rien d’autre', Object.keys(identifies.find((p) => p.c === avec[1]).i).join() === 'nom,prenom')
+  verifier('un accord montre nom, prénom, club, département et pays, rien d’autre', identifies.every((p) => Object.keys(p.i).join() === 'nom,prenom,club,fede,dept,pays'), JSON.stringify(identifies.map((p) => Object.keys(p.i))))
+  verifier('aucune trace de l’âge', !/tranche|naissance|"age"/.test(JSON.stringify(await publique()) + (await appel('POST', 'admin/fiche', { code: avec[0] })).texte))
 
   const retrait = await appel('POST', 'admin/dossier', { code: avec[0], statut: 'refuse' })
   const neuf = retrait.json.dossier.code
@@ -186,18 +179,18 @@ async function main() {
   verifier('jeton inconnu refusé', (await moi('lire', { t: 'x'.repeat(43) })).status === 404)
   const mauvaise = await moi('lire', { email: 'autre@example.org' })
   verifier('mauvaise adresse : refus, sans le nom', mauvaise.status === 403 && !mauvaise.texte.includes(base.flechards.find((p) => p.code === cible).nom))
-  verifier('choix refusé avant « c’est bien moi »', (await moi('choix', { decision: 'valide', affichage: 'tout' })).status === 403)
+  verifier('choix refusé avant « c’est bien moi »', (await moi('choix', { decision: 'valide' })).status === 403)
   const avant = await moi('lire')
   verifier('bonne adresse : la personne voit son nom', avant.json.ident?.nom === base.flechards.find((p) => p.code === cible).nom)
   verifier('avant « c’est bien moi » : ni code, ni âge, ni département', !avant.texte.includes(cible) && Object.keys(avant.json.ident).join() === 'nom,prenom,club', avant.texte.slice(0, 200))
   verifier('réponses privées jamais mises en cache', /no-store/.test(avant.entetes.get('cache-control')) && avant.entetes.get('x-accel-expires') === '0')
   const confirme = await moi('confirmer', { moi: true })
-  verifier('rien n’est coché d’avance', confirme.json.affichage === '' && Object.values(confirme.json.champs).every((v) => v === false))
+  verifier('aucune réponse d’avance', confirme.json.statut === 'attente')
   for (let i = 0; i < 31; i++) await moi('lire', { t: String(i).padStart(43, 'z') })
   verifier('trop de jetons inconnus : bloqué', (await moi('lire', { t: 'y'.repeat(43) })).status === 429)
   verifier('un vrai lien marche encore derrière la même adresse', (await moi('lire')).status === 200)
-  verifier('ancien choix « pseudonyme » refusé', (await moi('choix', { decision: 'valide', affichage: 'pseudo', champs: {} })).status === 400)
-  verifier('accord enregistré et publié', (await moi('choix', { decision: 'valide', affichage: 'tout', champs: {} })).json.statut === 'valide' && Boolean((await publique()).flechards.find((p) => p.c === cible).i?.nom))
+  verifier('réponse inconnue refusée', (await moi('choix', { decision: 'pseudo' })).status === 400)
+  verifier('accord enregistré et publié', (await moi('choix', { decision: 'valide' })).json.statut === 'valide' && Boolean((await publique()).flechards.find((p) => p.c === cible).i?.nom))
   const refus = await moi('choix', { decision: 'refuse' })
   verifier('refus : plus de nom, et un code neuf', refus.json.statut === 'refuse' && refus.json.code !== cible && !(await publique()).flechards.some((p) => p.c === cible))
   for (let i = 0; i < 5; i++) await moi('lire', { email: `faux${i}@example.org` })

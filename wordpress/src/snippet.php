@@ -47,11 +47,8 @@ const FDF_CAP_ADMIN = 'edit_others_pages';
 /* Pour réserver le panneau à quelques comptes, mettre leurs identifiants ici,
    par exemple ['prenom.nom', 'autre.compte']. Vide = tous les éditeurs et admins. */
 const FDF_COMPTES = [];
-const FDF_CHAMPS = ['club', 'dept', 'age'];
-const FDF_AFFICHAGES = ['tout', 'choix'];
 const FDF_STATUTS = ['attente', 'valide', 'refuse'];
 const FDF_FORMULES = ['O', 'A', 'B'];
-const FDF_TRANCHES = ['', 'a', 'b', 'c', 'd', 'e'];
 const FDF_SEUIL_CLUB = 3;
 const FDF_PREMIERE_SAISON = 1954;
 const FDF_SITE_URL = 'https://manechblssr.github.io/site-velo/';
@@ -79,7 +76,6 @@ add_action('init', function () {
   sexe char(1) NOT NULL DEFAULT 'H',
   dept varchar(10) NOT NULL DEFAULT '',
   pays varchar(60) NOT NULL DEFAULT '',
-  tranche varchar(1) NOT NULL DEFAULT '',
   PRIMARY KEY  (code)";
 	$homologation = "id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   code char(6) NOT NULL,
@@ -110,8 +106,6 @@ add_action('init', function () {
   confirme datetime DEFAULT NULL,
   signale datetime DEFAULT NULL,
   statut varchar(10) NOT NULL DEFAULT 'attente',
-  affichage varchar(10) NOT NULL DEFAULT 'tout',
-  champs varchar(60) NOT NULL DEFAULT '',
   par varchar(10) NOT NULL DEFAULT '',
   repondu datetime DEFAULT NULL,
   maj datetime DEFAULT NULL,
@@ -225,7 +219,6 @@ function fdf_flechard_out($r) {
 		'sexe' => $r['sexe'] === 'F' ? 'F' : 'H',
 		'dept' => $r['dept'],
 		'pays' => $r['pays'],
-		'tranche' => $r['tranche'],
 	];
 }
 
@@ -277,30 +270,23 @@ function fdf_cle_date($h) {
 	return ($h['date'] ?: $h['saison'] . '-12-31') . '|' . str_pad((string) (int) $h['num'], 6, '0', STR_PAD_LEFT);
 }
 
-/** Ce qu'une personne a accepté de montrer ; null tant qu'elle n'a rien validé. */
+/** Tout ou rien : l'identité de qui a donné son accord, null sinon. */
 function fdf_identite_publique($p, $licence, $c) {
-	if (!$c || $c['statut'] !== 'valide' || !in_array($c['affichage'], FDF_AFFICHAGES, true)) {
+	if (!$c || $c['statut'] !== 'valide') {
 		return null;
 	}
-	$tout = $c['affichage'] === 'tout';
-	$champs = $c['champs'];
 	$i = ['nom' => $p['nom'], 'prenom' => $p['prenom']];
-	if (($tout || $champs['club']) && $licence['club'] !== '') {
+	if ($licence['club'] !== '') {
 		$i['club'] = $licence['club'];
 		if ($licence['fede'] !== '') {
 			$i['fede'] = $licence['fede'];
 		}
 	}
-	if ($tout || $champs['dept']) {
-		if ($p['dept'] !== '') {
-			$i['dept'] = $p['dept'];
-		}
-		if ($p['pays'] !== '') {
-			$i['pays'] = $p['pays'];
-		}
+	if ($p['dept'] !== '') {
+		$i['dept'] = $p['dept'];
 	}
-	if (($tout || $champs['age']) && $p['tranche'] !== '') {
-		$i['tranche'] = $p['tranche'];
+	if ($p['pays'] !== '') {
+		$i['pays'] = $p['pays'];
 	}
 	return $i;
 }
@@ -369,7 +355,7 @@ function fdf_express($rides, $total) {
  *
  * @param array $base          format fdf-base-1
  * @param array $fleches       [id => [nom, km]]
- * @param array $consentements code => ['statut', 'affichage', 'champs' => [club, dept, age]]
+ * @param array $consentements code => ['statut']
  */
 function fdf_construire_publication($base, $fleches, $consentements) {
 	$ids = array_keys($fleches);
@@ -516,8 +502,7 @@ function fdf_construire_publication($base, $fleches, $consentements) {
 function fdf_consentements_valides() {
 	global $wpdb;
 	$out = [];
-	foreach ($wpdb->get_results('SELECT code, statut, affichage, champs FROM ' . fdf_t('consentements') . " WHERE statut = 'valide'", ARRAY_A) as $r) {
-		$r['champs'] = fdf_champs_out($r['champs']);
+	foreach ($wpdb->get_results('SELECT code, statut FROM ' . fdf_t('consentements') . " WHERE statut = 'valide'", ARRAY_A) as $r) {
 		$out[$r['code']] = $r;
 	}
 	return $out;
@@ -553,7 +538,7 @@ function fdf_save($code, array $data) {
 		$data['code'] = $code;
 		$wpdb->insert(fdf_t('consentements'), $data);
 	}
-	if (array_intersect(['statut', 'affichage', 'champs'], array_keys($data))) {
+	if (isset($data['statut'])) {
 		fdf_invalider(false);
 	}
 	/* Accord retiré : l'ancien code a été publié à côté du nom, il ne protège
@@ -578,20 +563,6 @@ function fdf_sans_lien() {
 	return ['token_hash' => null, 'token_expire' => null, 'email_lien' => '', 'essais' => 0];
 }
 
-function fdf_champs_in($v) {
-	$v = is_array($v) ? array_keys(array_filter($v)) : explode(',', (string) $v);
-	return implode(',', array_values(array_intersect(FDF_CHAMPS, array_map('strval', $v))));
-}
-
-function fdf_champs_out($csv) {
-	$on = array_filter(explode(',', (string) $csv));
-	$r = [];
-	foreach (FDF_CHAMPS as $k) {
-		$r[$k] = in_array($k, $on, true);
-	}
-	return $r;
-}
-
 function fdf_meme_email($a, $b) {
 	$a = strtolower(trim((string) $a));
 	$b = strtolower(trim((string) $b));
@@ -611,8 +582,6 @@ function fdf_admin_out($r) {
 		'code' => $r['code'],
 		'email' => $r['email'],
 		'statut' => $r['statut'],
-		'affichage' => $r['affichage'],
-		'champs' => fdf_champs_out($r['champs']),
 		'par' => $r['par'],
 		'envoye' => fdf_jour($r['envoye']),
 		'confirme' => fdf_jour($r['confirme']),
@@ -670,13 +639,12 @@ L'Audax Club Parisien publie en ligne le palmarès des Flèches de France : la l
 
 Vous y êtes déjà, mais sans votre nom : vous apparaissez sous un code tiré au hasard. Nous ne mettrons votre nom qu'avec votre accord.
 
-Pour choisir ce que le palmarès affiche, ouvrez votre lien personnel :
+Pour accepter ou refuser, ouvrez votre lien personnel :
 $lien
 
 La page vous demandera l'adresse e-mail qui a reçu ce message, puis de confirmer votre nom. Vous pourrez ensuite :
-- tout afficher : nom, prénom, club, département, tranche d'âge ;
-- afficher votre nom et choisir le reste case par case ;
-- refuser, et rester sous un code.
+- accepter : le palmarès affiche vos nom, prénom, club, département et pays ;
+- refuser : vous restez sous votre code.
 
 Votre e-mail, votre téléphone et votre adresse ne sont jamais publiés. Vous pouvez changer d'avis quand vous voulez avec le même lien, pendant un an. Si vous ne répondez pas, rien ne change : vous restez sous votre code.
 
@@ -801,16 +769,12 @@ function fdf_moi_out($r) {
 			'club' => $club,
 			'dept' => $p['dept'],
 			'pays' => $p['pays'],
-			'tranche' => $p['tranche'],
 			'nb' => count($mes),
 			'km' => $km,
 		],
 		'code' => $r['code'],
 		'confirme' => true,
 		'statut' => $r['statut'],
-		/* rien n'est choisi à la place de la personne */
-		'affichage' => $r['statut'] === 'valide' ? $r['affichage'] : '',
-		'champs' => fdf_champs_out($r['statut'] === 'valide' ? $r['champs'] : ''),
 		'expire' => fdf_jour($r['token_expire']),
 		'palmares' => FDF_SITE_URL . '#/annuaire/' . $r['code'],
 		'contact' => FDF_CONTACT,
@@ -835,7 +799,6 @@ function fdf_flechard_in($q) {
 		'sexe' => ($q['sexe'] ?? '') === 'F' ? 'F' : 'H',
 		'dept' => fdf_texte($q['dept'] ?? '', 10),
 		'pays' => mb_strtoupper(fdf_texte($q['pays'] ?? '', 60)),
-		'tranche' => in_array($q['tranche'] ?? '', FDF_TRANCHES, true) ? (string) ($q['tranche'] ?? '') : '',
 	];
 	return $d['nom'] === '' ? fdf_erreur('nom', 'Il faut au moins un nom.') : $d;
 }
@@ -1094,7 +1057,7 @@ add_action('rest_api_init', function () {
 				}
 				$b[] = array_values(['code' => $h['code']] + $d);
 			}
-			$ok = (!$a || fdf_inserer($fi, ['code', 'nom', 'prenom', 'sexe', 'dept', 'pays', 'tranche'], $a))
+			$ok = (!$a || fdf_inserer($fi, ['code', 'nom', 'prenom', 'sexe', 'dept', 'pays'], $a))
 				&& (!$b || fdf_inserer($hi, ['code', 'saison', 'fleche', 'formule', 'jour', 'num', 'club', 'club_code', 'fede', 'med', 'grp'], $b));
 			return $ok ? ['ok' => true] : fdf_erreur('import', 'La base de données a refusé ce lot.', 500);
 		}
@@ -1108,7 +1071,7 @@ add_action('rest_api_init', function () {
 			if ($orphelines) {
 				return fdf_erreur('import', "$orphelines homologations sans fléchard : la base en place n’a pas changé.");
 			}
-			$cf = 'code, nom, prenom, sexe, dept, pays, tranche';
+			$cf = 'code, nom, prenom, sexe, dept, pays';
 			$ch = 'code, saison, fleche, formule, jour, num, club, club_code, fede, med, grp';
 			$wpdb->query('START TRANSACTION');
 			$ok = $wpdb->query('DELETE FROM ' . fdf_t('flechards')) !== false
@@ -1171,12 +1134,6 @@ add_action('rest_api_init', function () {
 			$noms = ['attente' => 'remis en attente', 'valide' => 'validé par un admin', 'refuse' => 'refusé, saisi par un admin'];
 			fdf_noter('Consentement ' . $noms[$q['statut']], $code);
 		}
-		if ($q->has_param('affichage') && in_array($q['affichage'], FDF_AFFICHAGES, true)) {
-			$d['affichage'] = $q['affichage'];
-		}
-		if ($q->has_param('champs')) {
-			$d['champs'] = fdf_champs_in($q['champs']);
-		}
 		if ($q['revoquer']) {
 			$d = array_merge($d, fdf_sans_lien());
 		}
@@ -1221,15 +1178,10 @@ add_action('rest_api_init', function () {
 			return $r;
 		}
 		$d = ['par' => 'personne', 'repondu' => fdf_now()];
-		if ($q['decision'] === 'refuse') {
-			$d['statut'] = 'refuse';
-		} elseif ($q['decision'] === 'valide' && in_array($q['affichage'], FDF_AFFICHAGES, true)) {
-			$d['statut'] = 'valide';
-			$d['affichage'] = $q['affichage'];
-			$d['champs'] = fdf_champs_in($q['champs'] ?? []);
-		} else {
-			return fdf_erreur('choix', 'Choix incomplet.');
+		if (!in_array($q['decision'], ['valide', 'refuse'], true)) {
+			return fdf_erreur('choix', 'Répondez par un accord ou un refus.');
 		}
+		$d['statut'] = $q['decision'];
 		$r = fdf_save($r['code'], $d);
 		fdf_noter('Choix de la personne : ' . ($d['statut'] === 'valide' ? 'accord' : 'refus'), $r['code'], '');
 		return fdf_moi_out($r);

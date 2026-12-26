@@ -1,5 +1,5 @@
 import { makeT, pick } from '../lib/i18n.js'
-import { MENU, VUES, lienMenu } from './Header.jsx'
+import { VUES } from './Header.jsx'
 
 const RESEAUX = [
   ['https://www.facebook.com/audaxclubparisien/', 'Facebook'],
@@ -26,16 +26,6 @@ export default function Footer({ lang }) {
             {L('Permanence le lundi de 18 h à 20 h, hors vacances scolaires.', 'Open on Mondays from 6 to 8 pm, except during school holidays.')}
           </p>
         </div>
-        <nav aria-label={L('Le club', 'The club')}>
-          <h2>{L('Le club', 'The club')}</h2>
-          <ul>
-            {MENU.filter(([v]) => v !== 'presentation').map(([v, cle]) => (
-              <li key={v}>
-                <a href={lienMenu(v, lang)}>{t(cle)}</a>
-              </li>
-            ))}
-          </ul>
-        </nav>
         <nav aria-label="Flèches de France">
           <h2>Flèches de France</h2>
           <ul>

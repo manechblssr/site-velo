@@ -47,11 +47,8 @@ const FDF_CAP_ADMIN = 'edit_others_pages';
 /* Pour réserver le panneau à quelques comptes, mettre leurs identifiants ici,
    par exemple ['prenom.nom', 'autre.compte']. Vide = tous les éditeurs et admins. */
 const FDF_COMPTES = [];
-const FDF_CHAMPS = ['club', 'dept', 'age'];
-const FDF_AFFICHAGES = ['tout', 'choix'];
 const FDF_STATUTS = ['attente', 'valide', 'refuse'];
 const FDF_FORMULES = ['O', 'A', 'B'];
-const FDF_TRANCHES = ['', 'a', 'b', 'c', 'd', 'e'];
 const FDF_SEUIL_CLUB = 3;
 const FDF_PREMIERE_SAISON = 1954;
 const FDF_SITE_URL = 'https://manechblssr.github.io/site-velo/';
@@ -100,7 +97,6 @@ add_action('init', function () {
   sexe char(1) NOT NULL DEFAULT 'H',
   dept varchar(10) NOT NULL DEFAULT '',
   pays varchar(60) NOT NULL DEFAULT '',
-  tranche varchar(1) NOT NULL DEFAULT '',
   PRIMARY KEY  (code)";
 	$homologation = "id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   code char(6) NOT NULL,
@@ -131,8 +127,6 @@ add_action('init', function () {
   confirme datetime DEFAULT NULL,
   signale datetime DEFAULT NULL,
   statut varchar(10) NOT NULL DEFAULT 'attente',
-  affichage varchar(10) NOT NULL DEFAULT 'tout',
-  champs varchar(60) NOT NULL DEFAULT '',
   par varchar(10) NOT NULL DEFAULT '',
   repondu datetime DEFAULT NULL,
   maj datetime DEFAULT NULL,
@@ -246,7 +240,6 @@ function fdf_flechard_out($r) {
 		'sexe' => $r['sexe'] === 'F' ? 'F' : 'H',
 		'dept' => $r['dept'],
 		'pays' => $r['pays'],
-		'tranche' => $r['tranche'],
 	];
 }
 
@@ -298,30 +291,23 @@ function fdf_cle_date($h) {
 	return ($h['date'] ?: $h['saison'] . '-12-31') . '|' . str_pad((string) (int) $h['num'], 6, '0', STR_PAD_LEFT);
 }
 
-/** Ce qu'une personne a accepté de montrer ; null tant qu'elle n'a rien validé. */
+/** Tout ou rien : l'identité de qui a donné son accord, null sinon. */
 function fdf_identite_publique($p, $licence, $c) {
-	if (!$c || $c['statut'] !== 'valide' || !in_array($c['affichage'], FDF_AFFICHAGES, true)) {
+	if (!$c || $c['statut'] !== 'valide') {
 		return null;
 	}
-	$tout = $c['affichage'] === 'tout';
-	$champs = $c['champs'];
 	$i = ['nom' => $p['nom'], 'prenom' => $p['prenom']];
-	if (($tout || $champs['club']) && $licence['club'] !== '') {
+	if ($licence['club'] !== '') {
 		$i['club'] = $licence['club'];
 		if ($licence['fede'] !== '') {
 			$i['fede'] = $licence['fede'];
 		}
 	}
-	if ($tout || $champs['dept']) {
-		if ($p['dept'] !== '') {
-			$i['dept'] = $p['dept'];
-		}
-		if ($p['pays'] !== '') {
-			$i['pays'] = $p['pays'];
-		}
+	if ($p['dept'] !== '') {
+		$i['dept'] = $p['dept'];
 	}
-	if (($tout || $champs['age']) && $p['tranche'] !== '') {
-		$i['tranche'] = $p['tranche'];
+	if ($p['pays'] !== '') {
+		$i['pays'] = $p['pays'];
 	}
 	return $i;
 }
@@ -390,7 +376,7 @@ function fdf_express($rides, $total) {
  *
  * @param array $base          format fdf-base-1
  * @param array $fleches       [id => [nom, km]]
- * @param array $consentements code => ['statut', 'affichage', 'champs' => [club, dept, age]]
+ * @param array $consentements code => ['statut']
  */
 function fdf_construire_publication($base, $fleches, $consentements) {
 	$ids = array_keys($fleches);
@@ -537,8 +523,7 @@ function fdf_construire_publication($base, $fleches, $consentements) {
 function fdf_consentements_valides() {
 	global $wpdb;
 	$out = [];
-	foreach ($wpdb->get_results('SELECT code, statut, affichage, champs FROM ' . fdf_t('consentements') . " WHERE statut = 'valide'", ARRAY_A) as $r) {
-		$r['champs'] = fdf_champs_out($r['champs']);
+	foreach ($wpdb->get_results('SELECT code, statut FROM ' . fdf_t('consentements') . " WHERE statut = 'valide'", ARRAY_A) as $r) {
 		$out[$r['code']] = $r;
 	}
 	return $out;
@@ -574,7 +559,7 @@ function fdf_save($code, array $data) {
 		$data['code'] = $code;
 		$wpdb->insert(fdf_t('consentements'), $data);
 	}
-	if (array_intersect(['statut', 'affichage', 'champs'], array_keys($data))) {
+	if (isset($data['statut'])) {
 		fdf_invalider(false);
 	}
 	/* Accord retiré : l'ancien code a été publié à côté du nom, il ne protège
@@ -599,20 +584,6 @@ function fdf_sans_lien() {
 	return ['token_hash' => null, 'token_expire' => null, 'email_lien' => '', 'essais' => 0];
 }
 
-function fdf_champs_in($v) {
-	$v = is_array($v) ? array_keys(array_filter($v)) : explode(',', (string) $v);
-	return implode(',', array_values(array_intersect(FDF_CHAMPS, array_map('strval', $v))));
-}
-
-function fdf_champs_out($csv) {
-	$on = array_filter(explode(',', (string) $csv));
-	$r = [];
-	foreach (FDF_CHAMPS as $k) {
-		$r[$k] = in_array($k, $on, true);
-	}
-	return $r;
-}
-
 function fdf_meme_email($a, $b) {
 	$a = strtolower(trim((string) $a));
 	$b = strtolower(trim((string) $b));
@@ -632,8 +603,6 @@ function fdf_admin_out($r) {
 		'code' => $r['code'],
 		'email' => $r['email'],
 		'statut' => $r['statut'],
-		'affichage' => $r['affichage'],
-		'champs' => fdf_champs_out($r['champs']),
 		'par' => $r['par'],
 		'envoye' => fdf_jour($r['envoye']),
 		'confirme' => fdf_jour($r['confirme']),
@@ -691,13 +660,12 @@ L'Audax Club Parisien publie en ligne le palmarès des Flèches de France : la l
 
 Vous y êtes déjà, mais sans votre nom : vous apparaissez sous un code tiré au hasard. Nous ne mettrons votre nom qu'avec votre accord.
 
-Pour choisir ce que le palmarès affiche, ouvrez votre lien personnel :
+Pour accepter ou refuser, ouvrez votre lien personnel :
 $lien
 
 La page vous demandera l'adresse e-mail qui a reçu ce message, puis de confirmer votre nom. Vous pourrez ensuite :
-- tout afficher : nom, prénom, club, département, tranche d'âge ;
-- afficher votre nom et choisir le reste case par case ;
-- refuser, et rester sous un code.
+- accepter : le palmarès affiche vos nom, prénom, club, département et pays ;
+- refuser : vous restez sous votre code.
 
 Votre e-mail, votre téléphone et votre adresse ne sont jamais publiés. Vous pouvez changer d'avis quand vous voulez avec le même lien, pendant un an. Si vous ne répondez pas, rien ne change : vous restez sous votre code.
 
@@ -822,16 +790,12 @@ function fdf_moi_out($r) {
 			'club' => $club,
 			'dept' => $p['dept'],
 			'pays' => $p['pays'],
-			'tranche' => $p['tranche'],
 			'nb' => count($mes),
 			'km' => $km,
 		],
 		'code' => $r['code'],
 		'confirme' => true,
 		'statut' => $r['statut'],
-		/* rien n'est choisi à la place de la personne */
-		'affichage' => $r['statut'] === 'valide' ? $r['affichage'] : '',
-		'champs' => fdf_champs_out($r['statut'] === 'valide' ? $r['champs'] : ''),
 		'expire' => fdf_jour($r['token_expire']),
 		'palmares' => FDF_SITE_URL . '#/annuaire/' . $r['code'],
 		'contact' => FDF_CONTACT,
@@ -856,7 +820,6 @@ function fdf_flechard_in($q) {
 		'sexe' => ($q['sexe'] ?? '') === 'F' ? 'F' : 'H',
 		'dept' => fdf_texte($q['dept'] ?? '', 10),
 		'pays' => mb_strtoupper(fdf_texte($q['pays'] ?? '', 60)),
-		'tranche' => in_array($q['tranche'] ?? '', FDF_TRANCHES, true) ? (string) ($q['tranche'] ?? '') : '',
 	];
 	return $d['nom'] === '' ? fdf_erreur('nom', 'Il faut au moins un nom.') : $d;
 }
@@ -1115,7 +1078,7 @@ add_action('rest_api_init', function () {
 				}
 				$b[] = array_values(['code' => $h['code']] + $d);
 			}
-			$ok = (!$a || fdf_inserer($fi, ['code', 'nom', 'prenom', 'sexe', 'dept', 'pays', 'tranche'], $a))
+			$ok = (!$a || fdf_inserer($fi, ['code', 'nom', 'prenom', 'sexe', 'dept', 'pays'], $a))
 				&& (!$b || fdf_inserer($hi, ['code', 'saison', 'fleche', 'formule', 'jour', 'num', 'club', 'club_code', 'fede', 'med', 'grp'], $b));
 			return $ok ? ['ok' => true] : fdf_erreur('import', 'La base de données a refusé ce lot.', 500);
 		}
@@ -1129,7 +1092,7 @@ add_action('rest_api_init', function () {
 			if ($orphelines) {
 				return fdf_erreur('import', "$orphelines homologations sans fléchard : la base en place n’a pas changé.");
 			}
-			$cf = 'code, nom, prenom, sexe, dept, pays, tranche';
+			$cf = 'code, nom, prenom, sexe, dept, pays';
 			$ch = 'code, saison, fleche, formule, jour, num, club, club_code, fede, med, grp';
 			$wpdb->query('START TRANSACTION');
 			$ok = $wpdb->query('DELETE FROM ' . fdf_t('flechards')) !== false
@@ -1192,12 +1155,6 @@ add_action('rest_api_init', function () {
 			$noms = ['attente' => 'remis en attente', 'valide' => 'validé par un admin', 'refuse' => 'refusé, saisi par un admin'];
 			fdf_noter('Consentement ' . $noms[$q['statut']], $code);
 		}
-		if ($q->has_param('affichage') && in_array($q['affichage'], FDF_AFFICHAGES, true)) {
-			$d['affichage'] = $q['affichage'];
-		}
-		if ($q->has_param('champs')) {
-			$d['champs'] = fdf_champs_in($q['champs']);
-		}
 		if ($q['revoquer']) {
 			$d = array_merge($d, fdf_sans_lien());
 		}
@@ -1242,15 +1199,10 @@ add_action('rest_api_init', function () {
 			return $r;
 		}
 		$d = ['par' => 'personne', 'repondu' => fdf_now()];
-		if ($q['decision'] === 'refuse') {
-			$d['statut'] = 'refuse';
-		} elseif ($q['decision'] === 'valide' && in_array($q['affichage'], FDF_AFFICHAGES, true)) {
-			$d['statut'] = 'valide';
-			$d['affichage'] = $q['affichage'];
-			$d['champs'] = fdf_champs_in($q['champs'] ?? []);
-		} else {
-			return fdf_erreur('choix', 'Choix incomplet.');
+		if (!in_array($q['decision'], ['valide', 'refuse'], true)) {
+			return fdf_erreur('choix', 'Répondez par un accord ou un refus.');
 		}
+		$d['statut'] = $q['decision'];
 		$r = fdf_save($r['code'], $d);
 		fdf_noter('Choix de la personne : ' . ($d['statut'] === 'valide' ? 'accord' : 'refus'), $r['code'], '');
 		return fdf_moi_out($r);
@@ -1392,7 +1344,7 @@ add_shortcode('fdf_panneau', function () {
 #fdf-panneau .fdf-champ :is(input, select, textarea):focus { border-color: var(--bleu); outline: 3px solid var(--rouge); outline-offset: 1px; }
 #fdf-panneau legend { margin-bottom: 6px; font-size: 17px; font-weight: 500; line-height: 1.4; }
 #fdf-panneau :is(input[type='checkbox'], input[type='radio']) { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--bleu); }
-#fdf-panneau :is(fieldset:not(.fdf-choix, .fdf-options), .fdf-cases) label { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; font-weight: 400; cursor: pointer; }
+#fdf-panneau :is(fieldset:not(.fdf-choix), .fdf-cases) label { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; font-weight: 400; cursor: pointer; }
 #fdf-panneau .fdf-cases { display: flex; flex-wrap: wrap; gap: 0 28px; }
 #fdf-panneau .fdf-message { max-width: 68ch; margin-bottom: 20px; padding: 14px 18px; background: var(--lilas-clair); }
 #fdf-panneau .fdf-message.ok { color: #fff; background: var(--bleu); }
@@ -1522,10 +1474,7 @@ add_shortcode('fdf_panneau', function () {
     }, window.FDF || {})
     const FLECHES = [["DIEPPE","Dieppe"],["CHARLEVILLE","Charleville"],["LE HAVRE","Le Havre"],["LILLE","Lille"],["CALAIS","Calais"],["MONT ST MICHEL","Mont St Michel"],["CHERBOURG","Cherbourg"],["NANTES","Nantes"],["MONTBELIARD","Montbeliard"],["LA ROCHELLE","La Rochelle"],["STRASBOURG","Strasbourg"],["BELLEGARDE","Bellegarde"],["BREST","Brest"],["BORDEAUX","Bordeaux"],["BRIANCON","Briancon"],["LUCHON","Luchon"],["HENDAYE","Hendaye"],["MARSEILLE","Marseille"],["PERPIGNAN","Perpignan"],["NICE","Nice"]]
     const FORMULES = [['O', 'Or'], ['A', 'Argent'], ['B', 'Bronze']]
-    const TRANCHES = [['', 'non renseignée'], ['e', 'moins de 20 ans'], ['d', '20 à 35 ans'], ['c', '35 à 50 ans'], ['b', '50 à 65 ans'], ['a', '65 ans et plus']]
     const STATUTS = { attente: 'Pas de réponse', valide: 'Accord', refuse: 'Refus' }
-    const CHAMPS = [['club', 'Club'], ['dept', 'Département et pays'], ['age', 'Tranche d’âge']]
-    const AFFICHAGES = [['tout', 'Tout afficher'], ['choix', 'Le nom et les infos cochées']]
     const PAR_PAGE = 30
     const LOT_MAIL = 20
     const LOT_IMPORT = 500
@@ -1621,7 +1570,7 @@ add_shortcode('fdf_panneau', function () {
     let nums = {}
     let infos = {}
     let parCode = new Map()
-    const DOSSIER_VIDE = { email: '', statut: 'attente', affichage: 'tout', champs: { club: false, dept: false, age: false } }
+    const DOSSIER_VIDE = { email: '', statut: 'attente' }
     const dossier = (code) => dossiers[code] || DOSSIER_VIDE
 
     function indexer() {
@@ -1766,7 +1715,7 @@ add_shortcode('fdf_panneau', function () {
       if (!f) return ficheZone.replaceChildren(h('div.fdf-vide', null, h('p', null, 'Choisissez un fléchard dans la liste pour voir et compléter son palmarès.')))
       const p = f.flechard
       const d = f.dossier || DOSSIER_VIDE
-      const infosP = [p.sexe === 'F' ? 'femme' : 'homme', p.dept ? 'département ' + p.dept : '', p.pays, p.tranche ? (TRANCHES.find((t) => t[0] === p.tranche) || [])[1] : ''].filter(Boolean).join(', ')
+      const infosP = [p.sexe === 'F' ? 'femme' : 'homme', p.dept ? 'département ' + p.dept : '', p.pays].filter(Boolean).join(', ')
       ficheZone.replaceChildren(
         h('header', null,
           h('div', null, h('h3', { tabIndex: -1 }, nomDe(p)), h('p.fdf-aide', null, infosP)),
@@ -1774,7 +1723,7 @@ add_shortcode('fdf_panneau', function () {
         ),
         h('p.fdf-ligne-etat', null,
           h('span.fdf-reponse.' + d.statut, null, STATUTS[d.statut] + '.'),
-          d.statut === 'valide' ? ' Le site affiche : ' + resume(d, p) + '. ' : ' Le site affiche seulement le code. ',
+          d.statut === 'valide' ? ' Le site affiche son nom, son prénom, son club, son département et son pays. ' : ' Le site affiche seulement le code. ',
           h('button.fdf-lien', { type: 'button', onclick: () => { vue.qc = p.code; vue.filtre = ''; vue.page = 1; vue.ouvert = p.code; chercheC.value = p.code; ouvrir('consentements') } }, 'Voir le consentement')
         ),
         vue.identite === true
@@ -1888,7 +1837,7 @@ add_shortcode('fdf_panneau', function () {
     }
 
     function formIdentite(p) {
-      const v = p || { nom: '', prenom: '', sexe: 'H', dept: '', pays: 'FRANCE', tranche: '' }
+      const v = p || { nom: '', prenom: '', sexe: 'H', dept: '', pays: 'FRANCE' }
       const form = h('form.fdf-form', {
         onsubmit: (e) => {
           e.preventDefault()
@@ -1913,7 +1862,6 @@ add_shortcode('fdf_panneau', function () {
         h('fieldset.fdf-choix', null, h('legend', null, 'Palmarès'), [['F', 'Femmes'], ['H', 'Hommes']].map((s) => h('label', null, h('input', { type: 'radio', name: 'sexe', value: s[0], checked: s[0] === v.sexe }), h('span', null, s[1])))),
         h('label.fdf-champ.fdf-court', null, 'Département', h('input', { name: 'dept', value: v.dept, autocomplete: 'off' })),
         h('label.fdf-champ', null, 'Pays', h('input', { name: 'pays', value: v.pays, autocomplete: 'off' })),
-        h('label.fdf-champ', null, 'Tranche d’âge', h('select', { name: 'tranche' }, TRANCHES.map((t) => h('option', { value: t[0], selected: t[0] === v.tranche }, t[1])))),
         h('div.fdf-actions', null,
           h('button.fdf-btn.fdf-prim', { type: 'submit' }, p ? 'Enregistrer' : 'Créer la fiche'),
           h('button.fdf-btn', { type: 'button', onclick: () => { vue.identite = false; rendreFiche() } }, 'Annuler'))
@@ -2036,12 +1984,6 @@ add_shortcode('fdf_panneau', function () {
       ['signale', 'À vérifier', (d) => d.signale]
     ]
 
-    function resume(d, p) {
-      const c = d.affichage === 'tout' ? { club: true, dept: true, age: true } : d.champs
-      const bouts = ['son nom']
-      CHAMPS.forEach((x) => { if (c[x[0]]) bouts.push(x[1].toLowerCase()) })
-      return bouts.join(', ')
-    }
     function histoire(d) {
       if (d.statut !== 'attente') return (d.par === 'personne' ? 'Répondu par la personne' : 'Saisi par un responsable') + (d.repondu ? ' le ' + fdate(d.repondu) : '')
       if (d.signale) return '« Ce n’est pas moi », signalé le ' + fdate(d.signale) + '. Vérifiez l’adresse avant de renvoyer un mail.'
@@ -2088,7 +2030,7 @@ add_shortcode('fdf_panneau', function () {
       const relances = cibles(true).length - neufs
       envoiC.replaceChildren(h('div.fdf-encart', null,
         h('b', null, 'Demander leur accord aux fléchards'),
-        h('p', null, 'Chacun reçoit par mail un lien personnel, et choisit lui-même ce que le site affiche. Sans réponse, il reste sous son code.'),
+        h('p', null, 'Chacun reçoit par mail un lien personnel, et accepte ou refuse que son nom remplace son code. Sans réponse, il garde son code.'),
         h('div.fdf-actions', null,
           h('button.fdf-btn.fdf-prim', { type: 'button', disabled: !neufs, onclick: () => envoyerTous(false) }, neufs ? 'Envoyer ' + pl(neufs, 'mail') : 'Aucun mail à envoyer'),
           relances ? h('button.fdf-btn', { type: 'button', onclick: () => envoyerTous(true) }, 'Relancer ' + pl(relances, 'personne') + ' sans réponse') : null)
@@ -2157,7 +2099,7 @@ add_shortcode('fdf_panneau', function () {
         h('button.fdf-tete', { type: 'button', 'aria-expanded': String(ouvert), onclick: () => { vue.ouvert = ouvert ? null : p.code; rendreListeC() } },
           h('b', null, nomDe(p)),
           h('span.fdf-reponse.' + (d.signale ? 'refuse' : d.statut), null, d.signale ? 'À vérifier' : STATUTS[d.statut]),
-          h('span.fdf-suite', null, d.statut === 'valide' ? 'Affiche ' + resume(d, p) : histoire(d)),
+          h('span.fdf-suite', null, histoire(d)),
           h('code', null, p.code)),
         ouvert ? detailDossier(p, d) : null)
     }
@@ -2165,20 +2107,12 @@ add_shortcode('fdf_panneau', function () {
     function detailDossier(p, d) {
       const mail = h('input', { type: 'email', value: d.email, placeholder: 'prenom.nom@exemple.fr', autocomplete: 'off' })
       const peutEnvoyer = mailOk(d.email) && d.statut === 'attente'
-      const choix = h('form.fdf-form', {
-        onsubmit: (e) => {
-          e.preventDefault()
-          const f = new FormData(choix)
-          sauver(p.code, { statut: 'valide', affichage: f.get('affichage'), champs: Object.fromEntries(CHAMPS.map((x) => [x[0], f.has(x[0])])) }, e.submitter)
-        }
-      },
-        h('fieldset', null, h('legend', null, 'Ce que la personne accepte'), AFFICHAGES.map((a) => h('label', null, h('input', { type: 'radio', name: 'affichage', value: a[0], checked: a[0] === d.affichage }), ' ' + a[1]))),
-        h('fieldset', null, h('legend', null, 'Infos en plus du nom'), CHAMPS.map((x) => h('label', null, h('input', { type: 'checkbox', name: x[0], checked: d.champs[x[0]] }), ' ' + x[1]))),
+      const choix = h('div', null,
+        h('p.fdf-aide', null, 'Un accord affiche son nom, son prénom, son club, son département et son pays. Un refus garde seulement le code.'),
         h('div.fdf-actions', null,
-          h('button.fdf-btn.fdf-prim', { type: 'submit' }, d.statut === 'valide' ? 'Enregistrer' : 'Enregistrer son accord'),
+          d.statut !== 'valide' ? h('button.fdf-btn.fdf-prim', { type: 'button', onclick: (e) => sauver(p.code, { statut: 'valide' }, e.target) }, 'Enregistrer son accord') : null,
           d.statut !== 'refuse' ? h('button.fdf-btn', { type: 'button', onclick: (e) => sauver(p.code, { statut: 'refuse' }, e.target) }, 'Enregistrer son refus') : null,
-          d.statut !== 'attente' ? h('button.fdf-lien', { type: 'button', onclick: (e) => sauver(p.code, { statut: 'attente' }, e.target) }, 'Remettre en attente') : null)
-      )
+          d.statut !== 'attente' ? h('button.fdf-lien', { type: 'button', onclick: (e) => sauver(p.code, { statut: 'attente' }, e.target) }, 'Remettre en attente') : null))
       return h('div.fdf-detail', null,
         h('p.fdf-aide', null, [p.club, pl(p.nb, 'Flèche'), histoire(d)].filter(Boolean).join('. ') + '. ',
           h('button.fdf-lien', { type: 'button', onclick: () => { ouvrir('palmares'); ouvrirFiche(p.code) } }, 'Ouvrir son palmarès')),
@@ -2392,7 +2326,7 @@ add_shortcode('fdf_consentement', function () {
 #fdf-moi .fdf-champ :is(input, select, textarea):focus { border-color: var(--bleu); outline: 3px solid var(--rouge); outline-offset: 1px; }
 #fdf-moi legend { margin-bottom: 6px; font-size: 17px; font-weight: 500; line-height: 1.4; }
 #fdf-moi :is(input[type='checkbox'], input[type='radio']) { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--bleu); }
-#fdf-moi :is(fieldset:not(.fdf-choix, .fdf-options), .fdf-cases) label { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; font-weight: 400; cursor: pointer; }
+#fdf-moi :is(fieldset:not(.fdf-choix), .fdf-cases) label { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; font-weight: 400; cursor: pointer; }
 #fdf-moi .fdf-cases { display: flex; flex-wrap: wrap; gap: 0 28px; }
 #fdf-moi .fdf-message { max-width: 68ch; margin-bottom: 20px; padding: 14px 18px; background: var(--lilas-clair); }
 #fdf-moi .fdf-message.ok { color: #fff; background: var(--bleu); }
@@ -2403,15 +2337,6 @@ add_shortcode('fdf_consentement', function () {
 #fdf-moi .fdf-encart > p:last-child { margin: 0; }
 #fdf-moi { max-width: 720px; }
 #fdf-moi .fdf-encart > .fdf-nom { font: 400 32px/1.2 'ACP Titre', 'Arial Narrow', Impact, sans-serif; }
-#fdf-moi .fdf-options { display: grid; margin: 28px 0 8px; border-bottom: 1px solid var(--lilas); }
-#fdf-moi .fdf-options legend { margin-bottom: 12px; font: 400 27px/1.25 'ACP Titre', 'Arial Narrow', Impact, sans-serif; }
-#fdf-moi .fdf-option { display: flex; gap: 16px; margin: 0; padding: 16px 14px; border-top: 1px solid var(--lilas); cursor: pointer; }
-#fdf-moi .fdf-option:hover { background: var(--lilas-clair); }
-#fdf-moi .fdf-option:has(input:checked) { background: var(--lilas-clair); box-shadow: inset 4px 0 var(--rouge); }
-#fdf-moi .fdf-option input { margin-top: 3px; }
-#fdf-moi .fdf-option b { display: block; font-size: 20px; line-height: 1.35; }
-#fdf-moi .fdf-option small { font-size: 17px; line-height: 1.45; color: var(--gris); }
-#fdf-moi .fdf-options ~ fieldset { margin-top: 20px; }
 #fdf-moi .fdf-apercu { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 20px; margin-bottom: 28px; padding: 18px 20px; background: #fff; border: 1.5px solid var(--lilas); }
 #fdf-moi .fdf-apercu b { font-size: 21px; }
 #fdf-moi .fdf-apercu span { color: var(--gris); }
@@ -2439,8 +2364,6 @@ add_shortcode('fdf_consentement', function () {
     }, window.FDF || {})
     const racine = document.getElementById('fdf-moi')
     const zone = racine.querySelector('[data-zone="contenu"]')
-    const CHAMPS = [['club', 'mon club'], ['dept', 'mon département et mon pays'], ['age', 'ma tranche d’âge']]
-    const AGES = { a: '65 ans et plus', b: '50 à 65 ans', c: '35 à 50 ans', d: '20 à 35 ans', e: 'moins de 20 ans' }
 
     /* Le jeton est après « # » : il n'est jamais envoyé au serveur dans
        l'adresse. On l'enlève aussitôt de la barre d'adresse et on le garde
@@ -2490,7 +2413,6 @@ add_shortcode('fdf_consentement', function () {
 
     let D = null
     let email = sessionStorage.getItem('fdf-e') || ''
-    let choix = { affichage: '', champs: {} }
 
     /* Affiche une étape et place le lecteur d'écran sur son titre. */
     function montrer(...enfants) {
@@ -2556,57 +2478,35 @@ add_shortcode('fdf_consentement', function () {
         h('p', null, 'Ce lien est désactivé et rien ne sera affiché. Si vous avez roulé des Flèches de France, écrivez à ', h('a', { href: 'mailto:' + CFG.contact }, CFG.contact), ' pour recevoir le vôtre.'))
     }
 
-    /* La ligne du palmarès, telle que le public la verra. */
-    function apercu() {
-      const i = D.ident
-      const c = choix.affichage === 'tout' ? { club: true, dept: true, age: true } : choix.champs
-      const infos = [c.club ? i.club : '', c.dept ? [i.dept, i.pays].filter(Boolean).join(', ') : '', c.age ? AGES[i.tranche] : ''].filter(Boolean)
-      return [
-        h('b', null, choix.affichage ? i.nom + ' ' + i.prenom : D.code),
-        h('span', null, infos.join(', ') || (choix.affichage ? 'aucune autre information' : 'votre code, sans autre information')),
-        h('span', null, pl(i.nb, 'Flèche') + ', ' + fmt(i.km) + ' km')
-      ]
+    /* Une ligne du palmarès, telle que le public la voit. */
+    function ligne(nom, ...infos) {
+      return h('div.fdf-apercu', null,
+        h('b', null, nom),
+        h('span', null, infos.filter(Boolean).join(', ')),
+        h('span', null, pl(D.ident.nb, 'Flèche') + ', ' + fmt(D.ident.km) + ' km'))
     }
 
+    /* Tout ou rien : le nom, le club, le département et le pays, ou le code. */
     function rendre(enregistre) {
       const i = D.ident
-      const vueApercu = h('div.fdf-apercu', { 'aria-live': 'polite' })
-      const cases = h('fieldset', null, h('legend', null, 'Et aussi'), CHAMPS.map((x) => h('label', null,
-        h('input', { type: 'checkbox', checked: Boolean(choix.champs[x[0]]), onchange: (e) => { choix.champs[x[0]] = e.target.checked; suivre() } }), ' ' + x[1])))
-      const manque = h('p.fdf-message.ko', { role: 'alert', hidden: true }, 'Choisissez d’abord une des deux options.')
-      const options = [
-        ['tout', 'Tout afficher', 'Nom, prénom, club, département et tranche d’âge.'],
-        ['choix', 'Mon nom, et ce que je coche', 'Vous choisissez les autres informations une par une.']
-      ].map((o) => h('label.fdf-option', null,
-        h('input', { type: 'radio', name: 'fdf-aff', value: o[0], checked: choix.affichage === o[0], onchange: () => { choix.affichage = o[0]; suivre() } }),
-        h('span', null, h('b', null, o[1]), h('small', null, o[2]))))
-      function suivre() {
-        vueApercu.replaceChildren(...apercu())
-        cases.hidden = !choix.affichage || choix.affichage === 'tout'
-        if (choix.affichage) manque.hidden = true
-      }
-      suivre()
-      function demander() {
-        manque.hidden = false
-        zone.querySelector('.fdf-options input').focus()
-      }
+      const accord = D.statut === 'valide'
       const repondu = D.statut !== 'attente'
+      const repondre = (decision) => (e) => agir(e.target, () => api('choix', { decision }).then(fini))
       montrer(
         h('h2', null, 'Bonjour ' + i.prenom),
-        repondu ? h('p.fdf-message.' + (D.statut === 'valide' ? 'ok' : 'neutre'), { role: enregistre ? 'status' : null },
-          D.statut === 'valide'
-            ? 'Votre choix est enregistré. Le palmarès le montre dans les cinq minutes.'
+        repondu ? h('p.fdf-message.' + (accord ? 'ok' : 'neutre'), { role: enregistre ? 'status' : null },
+          accord
+            ? 'Votre accord est enregistré. Le palmarès affiche votre nom dans les cinq minutes.'
             : 'Votre refus est enregistré. Le palmarès ne montre que votre code, ' + D.code + '.') : null,
         h('p', null, 'Vous avez ' + pl(i.nb, 'Flèche') + ' au palmarès, soit ' + fmt(i.km) + ' km. ' +
-          (D.statut === 'valide' ? '' : 'Pour le public, elles sont au nom de code ' + D.code + ', tiré au hasard. ') +
-          'Choisissez ci-dessous ce que le site affiche.'),
-        h('fieldset.fdf-options', null, h('legend', null, 'Ce que le site affiche'), options),
-        cases,
-        h('h3', null, 'Le public verra'), vueApercu,
-        manque,
+          (accord ? 'Elles sont affichées à votre nom.' : 'Pour le public, elles sont au nom de code ' + D.code + ', tiré au hasard.' + (repondu ? '' : ' Acceptez-vous que votre nom le remplace ?'))),
+        h('h3', null, accord ? 'Avec votre accord, le public voit' : 'Si vous acceptez, le public verra'),
+        ligne(i.nom + ' ' + i.prenom, i.club, i.dept ? 'département ' + i.dept : '', i.pays),
+        h('h3', null, accord ? 'Si vous le retirez, il verra' : repondu ? 'Aujourd’hui, il voit' : 'Si vous refusez, il verra'),
+        ligne(accord ? 'Un nouveau code' : D.code),
         h('div.fdf-actions', null,
-          h('button.fdf-btn.fdf-prim', { type: 'button', onclick: (e) => !choix.affichage ? demander() : agir(e.target, () => api('choix', { decision: 'valide', affichage: choix.affichage, champs: choix.champs }).then(fini)) }, D.statut === 'valide' ? 'Enregistrer' : 'Je suis d’accord'),
-          D.statut === 'refuse' ? null : h('button.fdf-btn', { type: 'button', onclick: (e) => agir(e.target, () => api('choix', { decision: 'refuse' }).then(fini)) }, D.statut === 'valide' ? 'Retirer mon accord' : 'Je refuse, garder mon code')),
+          accord ? null : h('button.fdf-btn.fdf-prim', { type: 'button', onclick: repondre('valide') }, 'J’accepte, afficher mon nom'),
+          D.statut === 'refuse' ? null : h('button.fdf-btn', { type: 'button', onclick: repondre('refuse') }, accord ? 'Retirer mon accord' : 'Je refuse, garder mon code')),
         repondu ? h('p', null, h('a', { href: D.palmares, target: '_blank', rel: 'noopener' }, 'Voir ma ligne sur le palmarès')) : null,
         h('h3', null, 'Bon à savoir'),
         h('ul', null,
@@ -2619,13 +2519,11 @@ add_shortcode('fdf_consentement', function () {
 
     function ouvrir(r) {
       D = r
-      choix = { affichage: r.affichage || '', champs: Object.assign({}, r.champs) }
       if (r.confirme) rendre()
       else etapeConfirmer()
     }
     function fini(r) {
       D = r
-      choix = { affichage: r.affichage || '', champs: Object.assign({}, r.champs) }
       rendre(true)
     }
 

@@ -39,21 +39,16 @@ function plus12Mois(iso) {
   return fin.toISOString().slice(0, 10)
 }
 
-/** Ce qu'une personne a accepté de montrer ; null tant qu'elle n'a rien validé. */
+/** Tout ou rien : l'identité de qui a donné son accord, null sinon. */
 export function identitePublique(p, licence, c) {
-  if (!c || c.statut !== 'valide' || !['tout', 'choix'].includes(c.affichage)) return null
-  const tout = c.affichage === 'tout'
-  const champs = c.champs || {}
+  if (!c || c.statut !== 'valide') return null
   const i = { nom: p.nom, prenom: p.prenom }
-  if ((tout || champs.club) && licence.club) {
+  if (licence.club) {
     i.club = licence.club
     if (licence.fede) i.fede = licence.fede
   }
-  if (tout || champs.dept) {
-    if (p.dept) i.dept = p.dept
-    if (p.pays) i.pays = p.pays
-  }
-  if ((tout || champs.age) && p.tranche) i.tranche = p.tranche
+  if (p.dept) i.dept = p.dept
+  if (p.pays) i.pays = p.pays
   return i
 }
 
@@ -89,7 +84,7 @@ function express(rides, total) {
 /**
  * @param base           { format, maj, flechards: [...], homologations: [...] }
  * @param fleches        [{ id, km }] : identifiants et km de référence, dans l'ordre d'affichage
- * @param consentements  Map ou objet code → { statut, affichage, champs }
+ * @param consentements  Map ou objet code → { statut }
  */
 export function construirePublication(base, fleches, consentements = {}) {
   const consent = consentements instanceof Map ? consentements : new Map(Object.entries(consentements))

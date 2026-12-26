@@ -50,6 +50,7 @@ a.suite { display: inline-block; margin-top: 14px; padding-block: 10px; font-wei
 .entete__cherche:hover, .entete__burger:hover { background: var(--lilas-clair); }
 .entete__burger { display: none; color: #fff; background: var(--bleu); }
 .entete__burger:hover { background: var(--bleu-fonce); }
+.entete .btn { flex: none; min-height: 44px; padding-block: 7px; font-size: 17px; }
 .langues { display: inline-flex; flex: none; border: 1.5px solid var(--lilas); border-radius: 6px; overflow: hidden; }
 .langues button { min-width: 40px; height: 40px; padding: 0; font: inherit; font-size: 16px; font-weight: 500; color: var(--muted); background: none; border: 0; cursor: pointer; }
 .langues button:hover { color: var(--bleu); }
@@ -62,30 +63,25 @@ a.suite { display: inline-block; margin-top: 14px; padding-block: 10px; font-wei
 .volet a { display: flex; align-items: center; min-height: 48px; color: var(--ink); text-decoration: none; }
 .volet__liste > li { border-bottom: 1px solid var(--lilas-clair); }
 .volet__liste > li > a { font-size: 21px; font-weight: 500; }
-.volet__liste > li > ul { padding: 0 0 10px 18px; }
 .volet a[aria-current] { color: var(--rouge); }
 .volet .langues { margin-top: 20px; }
+.volet .btn { display: flex; justify-content: center; min-height: 48px; margin-top: 20px; color: #fff; }
 
-/* bandeau des Flèches de France */
-.bande { background: var(--lilas-clair); }
-.bande__in { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 64px; }
-.bande__liens { display: flex; gap: 6px; margin-left: -14px; overflow-x: auto; scrollbar-width: none; }
-.bande__liens::-webkit-scrollbar { display: none; }
-.bande__liens a { flex: none; display: flex; align-items: center; min-height: 44px; padding: 0 14px; font-weight: 500; font-size: 17px; color: var(--ink); text-decoration: none; border-radius: 6px; }
-.bande__liens a:hover { background: #fff; }
-.bande__liens a[aria-current] { color: #fff; background: var(--bleu); }
-.bande .btn { flex: none; min-height: 44px; padding-block: 7px; font-size: 17px; }
-
-@media (max-width: 1179px) {
+@media (max-width: 1359px) {
+  .entete__cherche span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .entete__cherche { width: 44px; justify-content: center; }
+}
+@media (max-width: 1259px) {
   .entete__menu { display: none; }
   .entete__burger { display: inline-flex; }
   .entete__logo img { height: 48px; }
 }
+@media (min-width: 480px) { .volet .btn { display: none; } }
 @media (max-width: 639px) {
-  .entete__cherche span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .entete__cherche { width: 44px; justify-content: center; }
   .entete .entete__outils > .langues { display: none; }
-  .bande__in { flex-direction: column; align-items: stretch; gap: 8px; padding-block: 8px 12px; }
+}
+@media (max-width: 479px) {
+  .entete .entete__outils > .btn { display: none; }
 }
 
 /* ------------------------------------------------------------ recherche */
@@ -108,7 +104,7 @@ a.suite { display: inline-block; margin-top: 14px; padding-block: 10px; font-wei
 /* ------------------------------------------------------------ pied de page */
 .maillot { color: #fff; background: var(--grenat); }
 .maillot__bandes { height: 84px; background: linear-gradient(var(--chair) 0 48px, transparent 48px 62px, var(--chair) 62px 84px); }
-.pied__in { display: grid; grid-template-columns: 1.3fr 1fr 1.2fr 1.4fr; gap: 40px; padding-block: 52px 44px; }
+.pied__in { display: grid; grid-template-columns: 1.3fr 1.2fr 1.4fr; gap: 40px; padding-block: 52px 44px; }
 .pied h2 { margin: 0 0 10px; font: 600 18px/1.4 var(--font-text); color: var(--chair); }
 .pied ul { margin: 0; padding: 0; list-style: none; }
 .pied a { display: inline-block; padding-block: 6px; color: #fff; text-decoration: none; text-underline-offset: 4px; }

@@ -1,6 +1,6 @@
 # Flèches de France
 
-Les pages Flèches de France de l'Audax Club Parisien : présentation et règlement, carte, palmarès individuel et par club, évolution depuis 1954, défis. En français et en anglais. Les autres rubriques du menu mènent au site du club (`src/lib/club.js`), les anciennes adresses aussi.
+Les pages Flèches de France de l'Audax Club Parisien : présentation et règlement, carte, palmarès individuel et par club, évolution depuis 1954, défis. En français et en anglais. Les anciennes adresses des autres pages du club mènent à son site (`src/lib/club.js`).
 
 En ligne : https://manechblssr.github.io/site-velo/
 
@@ -27,7 +27,7 @@ React 19, Vite 7, Tailwind CSS 4 et Leaflet. Aucune clé, aucun serveur à nous.
 `wordpress/fleches-consentements.php` se colle dans l'extension Code Snippets du site du club (type PHP, « Exécuter partout »). Il ajoute :
 
 - `[fdf_panneau]` : palmarès à jour, consentements, sauvegarde et journal, pour les comptes autorisés ;
-- `[fdf_consentement]` : la page où chacun choisit ce que le site affiche, avec son lien personnel.
+- `[fdf_consentement]` : la page où chacun accepte ou refuse que son nom soit affiché, avec son lien personnel.
 
 Les trois fichiers à la racine de `wordpress/` sont fabriqués depuis `wordpress/src/` :
 
