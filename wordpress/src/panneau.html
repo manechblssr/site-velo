@@ -263,7 +263,7 @@
           h('p.fdf-code', null, h('span', null, 'Code public'), h('code', null, p.code))
         ),
         h('p.fdf-ligne-etat', null,
-          h('span.fdf-pastille.' + d.statut, null, STATUTS[d.statut]),
+          h('span.fdf-reponse.' + d.statut, null, STATUTS[d.statut] + '.'),
           d.statut === 'valide' ? ' Le site affiche : ' + resume(d, p) + '. ' : ' Le site affiche seulement le code. ',
           h('button.fdf-lien', { type: 'button', onclick: () => { vue.qc = p.code; vue.filtre = ''; vue.page = 1; vue.ouvert = p.code; chercheC.value = p.code; ouvrir('consentements') } }, 'Voir le consentement')
         ),
@@ -646,7 +646,7 @@
       return h('li', { className: ouvert ? 'ouvert' : '' },
         h('button.fdf-tete', { type: 'button', 'aria-expanded': String(ouvert), onclick: () => { vue.ouvert = ouvert ? null : p.code; rendreListeC() } },
           h('b', null, nomDe(p)),
-          h('span.fdf-pastille.' + (d.signale ? 'refuse' : d.statut), null, d.signale ? 'À vérifier' : STATUTS[d.statut]),
+          h('span.fdf-reponse.' + (d.signale ? 'refuse' : d.statut), null, d.signale ? 'À vérifier' : STATUTS[d.statut]),
           h('span.fdf-suite', null, d.statut === 'valide' ? 'Affiche ' + resume(d, p) : histoire(d)),
           h('code', null, p.code)),
         ouvert ? detailDossier(p, d) : null)

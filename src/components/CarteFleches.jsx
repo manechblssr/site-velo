@@ -41,7 +41,7 @@ export default function CarteFleches({ fleches, lang }) {
         const [dx, dy, ancre] = NOMS[f.id] ?? [10, 4, 'start']
         const deg = (a * 180) / Math.PI
         return (
-          <a key={f.id} href={`#/carte/${f.id}`} aria-label={L(`Paris–${f.nom}, ${fmt(f.km)} km`, `Paris–${f.nom}, ${fmt(f.km)} km`)}>
+          <a key={f.id} href={`#/carte/${f.id}`} aria-label={L(`Paris-${f.nom}, ${fmt(f.km)} km`, `Paris-${f.nom}, ${fmt(f.km)} km`)}>
             <line className="mini-carte__prise" x1={px + Math.cos(a) * 26} y1={py + Math.sin(a) * 26} x2={x} y2={y} />
             <g transform={`translate(${px} ${py}) rotate(${deg})`}>
               <line className="mini-carte__trait" x1="12" y1="0" x2={l - 9} y2="0" />

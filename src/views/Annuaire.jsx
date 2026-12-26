@@ -240,7 +240,7 @@ export default function Annuaire({ lang, data, routeParam }) {
         </p>
         <div className="toolbar toolbar--main" role="search" aria-label={L("Filtres de l'annuaire", 'Directory filters')}>
           <div className="toolbar__field toolbar__field--wide">
-            <label htmlFor="an-q"><Icon name="search" size={13} /> {t('f.search')}</label>
+            <label htmlFor="an-q">{t('f.search')}</label>
             <input
               id="an-q"
               type="search"
@@ -251,7 +251,7 @@ export default function Annuaire({ lang, data, routeParam }) {
           </div>
 
           <div className="toolbar__field">
-            <label htmlFor="an-annee"><Icon name="calendar" size={13} /> {t('f.year')}</label>
+            <label htmlFor="an-annee">{t('f.year')}</label>
             <select id="an-annee" value={f.annee} onChange={(e) => set('annee', e.target.value)}>
               <option value="">{t('f.all')}</option>
               {options.annees.map((y) => (
@@ -263,7 +263,7 @@ export default function Annuaire({ lang, data, routeParam }) {
           </div>
 
           {avecClub && <div className="toolbar__field">
-            <label htmlFor="an-club"><Icon name="building" size={13} /> {t('f.club')}</label>
+            <label htmlFor="an-club">{t('f.club')}</label>
             <input
               id="an-club"
               list="liste-clubs"
@@ -279,7 +279,7 @@ export default function Annuaire({ lang, data, routeParam }) {
           </div>}
 
           <div className="toolbar__field">
-            <label htmlFor="an-formule"><Icon name="medal" size={13} /> {t('f.formule')}</label>
+            <label htmlFor="an-formule">{t('f.formule')}</label>
             <select
               id="an-formule"
               value={f.formule}
@@ -299,8 +299,8 @@ export default function Annuaire({ lang, data, routeParam }) {
             aria-controls="an-avances"
             onClick={() => setAvances((v) => !v)}
           >
-            <Icon name="filter" size={15} /> {t('f.advanced')}
-            {nbAvances > 0 && <span className="pill">{nbAvances}</span>}
+            {t('f.advanced')}
+            {nbAvances > 0 && ` (${nbAvances})`}
           </button>
         </div>
         {avances && (
@@ -311,7 +311,7 @@ export default function Annuaire({ lang, data, routeParam }) {
             aria-label={t('f.advanced')}
           >
             {options.fedes.length > 0 && <div className="toolbar__field">
-              <label htmlFor="an-fede"><Icon name="landmark" size={13} /> {t('f.fede')}</label>
+              <label htmlFor="an-fede">{t('f.fede')}</label>
               <select id="an-fede" value={f.fede} onChange={(e) => set('fede', e.target.value)}>
                 <option value="">{t('f.all')}</option>
                 {options.fedes.map((x) => (
@@ -323,7 +323,7 @@ export default function Annuaire({ lang, data, routeParam }) {
             </div>}
 
             <div className="toolbar__field">
-              <label htmlFor="an-fleche"><Icon name="route" size={13} /> {t('f.fleche')}</label>
+              <label htmlFor="an-fleche">{t('f.fleche')}</label>
               <select id="an-fleche" value={f.fleche} onChange={(e) => set('fleche', e.target.value)}>
                 <option value="">{t('f.all')}</option>
                 {fleches.map((x) => (
@@ -335,7 +335,7 @@ export default function Annuaire({ lang, data, routeParam }) {
             </div>
 
             <div className="toolbar__field">
-              <label htmlFor="an-sexe"><Icon name="user" size={13} /> {t('f.sexe')}</label>
+              <label htmlFor="an-sexe">{t('f.sexe')}</label>
               <select id="an-sexe" value={f.sexe} onChange={(e) => set('sexe', e.target.value)}>
                 <option value="">{t('f.all')}</option>
                 <option value="H">{L('Hommes', 'Men')}</option>
@@ -344,7 +344,7 @@ export default function Annuaire({ lang, data, routeParam }) {
             </div>
 
             {options.tranches.length > 0 && <div className="toolbar__field">
-              <label htmlFor="an-tranche"><Icon name="users" size={13} /> {t('f.age')}</label>
+              <label htmlFor="an-tranche">{t('f.age')}</label>
               <select
                 id="an-tranche"
                 value={f.tranche}
@@ -360,7 +360,7 @@ export default function Annuaire({ lang, data, routeParam }) {
             </div>}
 
             {options.depts.length > 0 && <div className="toolbar__field">
-              <label htmlFor="an-dept"><Icon name="map-pin" size={13} /> {t('f.dept')}</label>
+              <label htmlFor="an-dept">{t('f.dept')}</label>
               <select id="an-dept" value={f.dept} onChange={(e) => set('dept', e.target.value)}>
                 <option value="">{t('f.all')}</option>
                 {options.depts.map((x) => (
@@ -372,7 +372,7 @@ export default function Annuaire({ lang, data, routeParam }) {
             </div>}
 
             {options.pays.length > 0 && <div className="toolbar__field">
-              <label htmlFor="an-pays"><Icon name="globe" size={13} /> {t('f.pays')}</label>
+              <label htmlFor="an-pays">{t('f.pays')}</label>
               <select id="an-pays" value={f.pays} onChange={(e) => set('pays', e.target.value)}>
                 <option value="">{t('f.all')}</option>
                 {options.pays.map((x) => (
@@ -384,7 +384,7 @@ export default function Annuaire({ lang, data, routeParam }) {
             </div>}
 
             <div className="toolbar__field toolbar__field--sort">
-              <label htmlFor="an-tri"><Icon name="list" size={13} /> {t('f.sort')}</label>
+              <label htmlFor="an-tri">{t('f.sort')}</label>
               <select
                 id="an-tri"
                 value={tri}
@@ -426,7 +426,7 @@ export default function Annuaire({ lang, data, routeParam }) {
 
         <div className="result-line">
           <span className="result-line__count">
-            <span><strong>{fmt(liste.length)}</strong> {t('f.results')}, <span className="muted">{range}</span></span>
+            {range}
           </span>
           {actifs.length > 0 && (
             <button
@@ -442,7 +442,7 @@ export default function Annuaire({ lang, data, routeParam }) {
           )}
           <span className="result-line__actions">
             <button type="button" className="btn btn--secondary btn--sm" onClick={exporter}>
-              <Icon name="download" size={15} /> {t('f.export')}
+              {t('f.export')}
             </button>
           </span>
         </div>
@@ -451,20 +451,22 @@ export default function Annuaire({ lang, data, routeParam }) {
           <p className="empty">{t('e.empty')}</p>
         ) : (
           <div className="table-scroll">
-            <table className="table-app table-app--lite table-app--mob table-app--mob-annuaire">
+            <table className="table-app table-app--lite">
               <thead>
                 <tr>
                   <th scope="col" className="num col-rang">
                     {L('Rang', 'Rank')}
                   </th>
                   {enTete('nom', t('t.name'), 'th-click--left')}
-                  {avecClub && enTete('club', t('t.club'), 'th-click--left')}
+                  {avecClub && enTete('club', t('t.club'), 'th-click--left large-seul')}
                   {enTete('nb', t('t.nb'), 'num')}
-                  <th scope="col" className="num">
+                  <th scope="col" className="num large-seul">
                     {L('Distinctes', 'Distinct')}
                   </th>
-                  <th scope="col">{t('t.formule')}</th>
-                  <th scope="col">
+                  {['O', 'A', 'B'].map((c) => (
+                    <th key={c} scope="col" className="num"><Badge code={c} /></th>
+                  ))}
+                  <th scope="col" className="large-seul">
                     <span className="sr-only">{t('t.view')}</span>
                   </th>
                 </tr>
@@ -482,30 +484,23 @@ export default function Annuaire({ lang, data, routeParam }) {
                         {nomComplet(p)}
                       </button>
                       {p.complete && (
-                        <span className="chip chip--actif chip--sous">{t('f.complete')}</span>
+                        <span className="mention">{t('f.complete')}</span>
                       )}
                     </th>
                     {avecClub && (
-                      <td className={tri === 'club' ? 'is-sorted' : ''} data-label={t('t.club')}>{nomClub(p.club, lang) || '—'}</td>
+                      <td className={`large-seul${tri === 'club' ? ' is-sorted' : ''}`}>{nomClub(p.club, lang) || '—'}</td>
                     )}
                     <td className={`num${tri === 'nb' ? ' is-sorted' : ''}`} data-label={t('t.nb')}>
                       <b className="nb-dist">{a.nb}</b>
                     </td>
-                    <td className="num" data-label={L('Distinctes', 'Distinct')}>
+                    <td className="num large-seul">
                       {a.dests.size}
                       <span className="muted"> / {fleches.length}</span>
                     </td>
-                    <td className="cell-wide" data-label={t('t.formule')}>
-                      <span className="fo-mini">
-                        {['O', 'A', 'B'].map((c) => (
-                          <span key={c} className={a[c] ? undefined : 'est-nul'}>
-                            <Badge code={c} />
-                            <b>{a[c]}</b>
-                          </span>
-                        ))}
-                      </span>
-                    </td>
-                    <td className="cell-action">
+                    {[['O', L('Or', 'Gold')], ['A', L('Argent', 'Silver')], ['B', 'Bronze']].map(([c, nom]) => (
+                      <td key={c} data-c={c} className={`num${a[c] ? '' : ' est-nul'}`} data-label={nom}>{a[c]}</td>
+                    ))}
+                    <td className="cell-action large-seul">
                       <button
                         type="button"
                         className="btn btn--discret btn--sm"

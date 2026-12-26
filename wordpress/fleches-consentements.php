@@ -1471,10 +1471,10 @@ add_shortcode('fdf_panneau', function () {
 #fdf-panneau .fdf-code code { font-size: 21px; font-weight: 600; color: var(--encre); }
 #fdf-panneau .fdf-ligne-etat { max-width: none; margin: 0; }
 #fdf-panneau .fdf-fiche form[id='fneuf'] { padding: 22px 24px 24px; background: var(--lilas-clair); }
-#fdf-panneau .fdf-pastille { display: inline-block; padding: 2px 12px; font-size: 16px; font-weight: 500; line-height: 1.5; white-space: nowrap; border: 1.5px solid; border-radius: 99px; }
-#fdf-panneau .fdf-pastille.attente { color: var(--gris); background: #fff; border-color: var(--trait); }
-#fdf-panneau .fdf-pastille.valide { color: #fff; background: var(--bleu); border-color: var(--bleu); }
-#fdf-panneau .fdf-pastille.refuse { color: var(--rouge); background: #fff; border-color: var(--rouge); }
+#fdf-panneau .fdf-reponse { font-weight: 600; white-space: nowrap; }
+#fdf-panneau .fdf-reponse.attente { font-weight: 400; color: var(--gris); }
+#fdf-panneau .fdf-reponse.valide { color: var(--bleu); }
+#fdf-panneau .fdf-reponse.refuse { color: var(--rouge); }
 #fdf-panneau .fdf-choix > div, #fdf-panneau .fdf-choix { min-width: 0; }
 #fdf-panneau .fdf-choix label { display: inline-block; margin: 0 6px 0 0; cursor: pointer; }
 #fdf-panneau .fdf-choix input { position: absolute; width: 1px; height: 1px; opacity: 0; }
@@ -1512,10 +1512,9 @@ add_shortcode('fdf_panneau', function () {
 #fdf-panneau .fdf-dossiers { list-style: none; border-bottom: 1px solid var(--lilas); }
 #fdf-panneau .fdf-dossiers > li { margin: 0; border-top: 1px solid var(--lilas); }
 #fdf-panneau .fdf-dossiers > .ouvert { box-shadow: inset 4px 0 var(--rouge); }
-#fdf-panneau .fdf-tete { display: grid; grid-template-columns: minmax(180px, 1.1fr) 160px minmax(0, 1.8fr) auto; align-items: center; gap: 4px 20px; width: 100%; min-height: 60px; padding: 10px 14px; text-align: left; color: var(--encre); background: none; border: 0; border-radius: 0; }
+#fdf-panneau .fdf-tete { display: grid; grid-template-columns: minmax(180px, 1.1fr) 160px minmax(0, 1.8fr) 76px; align-items: center; gap: 4px 20px; width: 100%; min-height: 60px; padding: 10px 14px; text-align: left; color: var(--encre); background: none; border: 0; border-radius: 0; }
 #fdf-panneau .fdf-tete:hover, #fdf-panneau .ouvert > .fdf-tete { background: var(--lilas-clair); }
 #fdf-panneau .fdf-tete:focus-visible { outline-offset: -3px; }
-#fdf-panneau .fdf-tete .fdf-pastille { justify-self: start; }
 #fdf-panneau .fdf-suite { font-size: 16px; line-height: 1.4; color: var(--gris); }
 #fdf-panneau .fdf-detail { padding: 18px 14px 28px 20px; }
 #fdf-panneau .fdf-pages { display: flex; align-items: center; gap: 16px; margin: 20px 0 32px; }
@@ -1813,7 +1812,7 @@ add_shortcode('fdf_panneau', function () {
           h('p.fdf-code', null, h('span', null, 'Code public'), h('code', null, p.code))
         ),
         h('p.fdf-ligne-etat', null,
-          h('span.fdf-pastille.' + d.statut, null, STATUTS[d.statut]),
+          h('span.fdf-reponse.' + d.statut, null, STATUTS[d.statut] + '.'),
           d.statut === 'valide' ? ' Le site affiche : ' + resume(d, p) + '. ' : ' Le site affiche seulement le code. ',
           h('button.fdf-lien', { type: 'button', onclick: () => { vue.qc = p.code; vue.filtre = ''; vue.page = 1; vue.ouvert = p.code; chercheC.value = p.code; ouvrir('consentements') } }, 'Voir le consentement')
         ),
@@ -2196,7 +2195,7 @@ add_shortcode('fdf_panneau', function () {
       return h('li', { className: ouvert ? 'ouvert' : '' },
         h('button.fdf-tete', { type: 'button', 'aria-expanded': String(ouvert), onclick: () => { vue.ouvert = ouvert ? null : p.code; rendreListeC() } },
           h('b', null, nomDe(p)),
-          h('span.fdf-pastille.' + (d.signale ? 'refuse' : d.statut), null, d.signale ? 'À vérifier' : STATUTS[d.statut]),
+          h('span.fdf-reponse.' + (d.signale ? 'refuse' : d.statut), null, d.signale ? 'À vérifier' : STATUTS[d.statut]),
           h('span.fdf-suite', null, d.statut === 'valide' ? 'Affiche ' + resume(d, p) : histoire(d)),
           h('code', null, p.code)),
         ouvert ? detailDossier(p, d) : null)

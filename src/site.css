@@ -412,7 +412,7 @@ a.suite { display: inline-block; margin-top: 14px; padding-block: 10px; font-wei
 }
 
 /* ------------------------------------------------------------ Flèches : vues de données */
-main h1.t-h2, h1.cx-title { font-size: clamp(40px, 5vw, 72px); line-height: 1.12; color: var(--bleu); }
+main h1.t-h2 { font-size: clamp(40px, 5vw, 72px); line-height: 1.12; color: var(--bleu); }
 .section--page .section-head { margin-bottom: 20px; }
 .section--page * + .section-head { margin-top: 64px; }
 .section--page .palmares-nav + .section-head { margin-top: 28px; }
@@ -422,24 +422,8 @@ main h1.t-h2, h1.cx-title { font-size: clamp(40px, 5vw, 72px); line-height: 1.12
 [role='dialog'][tabindex='-1']:focus-visible, dialog:focus-visible { outline: 0; }
 .btn--discret { min-width: 44px; padding-inline: 12px; color: var(--bleu); background: none; border-color: transparent; }
 .btn--discret:hover { background: var(--lilas-clair); }
-.fo-mini > span { display: inline-flex; align-items: center; gap: inherit; }
-.fo-mini .est-nul { opacity: .45; filter: grayscale(1); }
-
-/* carte interactive */
-.cx-head { margin-bottom: 20px; }
-.cx-pastille { width: 9px; height: 9px; background: var(--grenat); border-radius: 50%; }
-.fl-pin__lbl--g { left: auto; right: 21px; }
-.fl-pin__lbl--bg { top: 29px; left: auto; right: -14px; }
-.fl-pin__lbl--b { top: 29px; left: -14px; }
-.cx-legend { left: 12px; bottom: 12px; }
-.cx-hint { bottom: 14px; background: var(--marine); }
-@media (hover: none), (max-width: 720px) { .cx-hint { display: none; } }
-@media (max-width: 720px) {
-  .fl-pin__lbl { padding: 0; font-size: 13.5px; background: none; border: 0; box-shadow: none; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff; }
-  .fl-pin-wrap:hover .fl-pin__lbl, .fl-pin-wrap.is-focus .fl-pin__lbl { padding: 2px 8px; text-shadow: none; }
-}
 
 /* ce qui se lit a des coins droits ; seuls les boutons, champs et liens de menu sont arrondis */
-:is(.toolbar, .cx-bar, .cx-list, .cx-map, .table-scroll, .kpi, .fx-kpi, .fx-cell, .fx-infos li, .encart, .defi-card, .fiche-club, .planif__bloc, .pl-form, .pl-hero, .pl-kpis li, .pl-facts li, .fl-popup .leaflet-popup-content-wrapper, .fl-popup .pop__grid span) { border-radius: 0; }
-:is(.toolbar, .cx-bar, .cx-list, .kpi, .fx-kpi) { border-color: transparent; }
-:is(.fx-nom, .pop__nom, .pop h3, .pop b.t-h3, .drawer h2, .drawer h3, .t-h2, .t-h3) { font-weight: 400; }
+:is(.toolbar, .table-scroll, .kpi, .encart, .defi-card, .fiche-club, .planif__bloc, .pl-form, .pl-hero, .pl-kpis li, .pl-facts li) { border-radius: 0; }
+:is(.toolbar, .kpi) { border-color: transparent; }
+:is(.t-h2, .t-h3) { font-weight: 400; }

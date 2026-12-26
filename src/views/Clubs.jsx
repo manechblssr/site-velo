@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
+import PagePleine from '../components/PagePleine.jsx'
 import Icon from '../components/Icon.jsx'
+import Badge from '../components/Badge.jsx'
 import PalmaresNav from '../components/PalmaresNav.jsx'
 import { useData, useRoute } from '../lib/store.jsx'
 import { fmt, fmtKm, norm, nomComplet, downloadCSV } from '../lib/data.js'
@@ -142,7 +144,7 @@ export default function Clubs() {
 
         <div className="toolbar" role="search" aria-label={L('Filtres du classement des clubs', 'Club ranking filters')}>
           <div className="toolbar__field toolbar__field--wide">
-            <label htmlFor="cl-q"><Icon name="search" size={13} /> {L('Rechercher un club', 'Search a club')}</label>
+            <label htmlFor="cl-q">{L('Rechercher un club', 'Search a club')}</label>
             <input
               id="cl-q"
               type="search"
@@ -156,7 +158,7 @@ export default function Clubs() {
               <b>{fmt(liste.length)}</b> clubs
             </span>
             <button type="button" className="btn btn--secondary btn--sm" onClick={exporter}>
-              <Icon name="download" size={15} /> {L('Exporter en CSV', 'Export CSV')}
+              {L('Exporter en CSV', 'Export CSV')}
             </button>
           </div>
         </div>
@@ -179,7 +181,7 @@ export default function Clubs() {
         </div>
 
         <div className="table-scroll">
-          <table className="table-app table-app--mob table-app--mob-clubs">
+          <table className="table-app table-app--clubs">
             <caption className="sr-only">{L('Classement des clubs des Flèches de France', 'Flèches de France club ranking')}</caption>
             <thead>
               <tr>
@@ -244,7 +246,7 @@ export default function Clubs() {
               <Icon name="chevron-left" size={15} /> {L('Précédent', 'Previous')}
             </button>
             <span className="muted">
-              Page {pageSure} / {pages}
+              {L(`Page ${pageSure} sur ${pages}`, `Page ${pageSure} of ${pages}`)}
             </span>
             <button
               type="button"
@@ -298,113 +300,87 @@ function FicheClub({ club, parClub, onClose, onGo, L }) {
         .slice(0, 40),
     [parClub, club.nom],
   )
-
   const annees = useMemo(() => [...club.saisons].reverse(), [club])
+  const max = Math.max(1, ...annees.map((a) => a.nb ?? 0))
+  const rang = (n) => L(n === 1 ? '1er' : `${n}e`, `no. ${n}`)
+  const connu = club.nb != null
 
   return (
-    <section className="fiche-club" aria-label={L(`Fiche du club ${club.nom}`, `Club profile: ${club.nom}`)}>
-      <div className="section-head section-head--row">
-        <h3 className="t-h3">
-          {club.nom} <span className="muted">code {club.code || '—'}</span>
-        </h3>
-        <button type="button" className="btn btn--secondary btn--sm" onClick={onClose}>
-          {L('Fermer la fiche', 'Close profile')}
-        </button>
-      </div>
-
-      <div className="kpis">
-        <div className="kpi">
-          <b className="kpi__v">{fmt(club.km)}</b>
-          <span className="kpi__l">{L('Kilomètres cumulés', 'Total kilometres')}</span>
-        </div>
-        <div className="kpi">
-          <b className="kpi__v">{fmt(club.nb)}</b>
-          <span className="kpi__l">{L('Flèches homologuées', 'Validated Flèches')}</span>
-        </div>
-        <div className="kpi">
-          <b className="kpi__v">{fmt(club.participants)}</b>
-          <span className="kpi__l">{L('Fléchards du club', 'Club riders')}</span>
-        </div>
-        <div className="kpi">
-          <b className="kpi__v">
-            {fmt(club.O)} / {fmt(club.A)} / {fmt(club.B)}
-          </b>
-          <span className="kpi__l">{L('Or / Argent / Bronze', 'Gold / Silver / Bronze')}</span>
-        </div>
-        <div className="kpi">
-          <b className="kpi__v">#{club.rangKm}</b>
-          <span className="kpi__l">{L(`Rang km (#${club.rangNb} flèches)`, `Km rank (#${club.rangNb} by Flèches)`)}</span>
-        </div>
-      </div>
-
-      <div className="split-pair">
+    <PagePleine titre="club-titre" retour={L('Retour aux clubs', 'Back to the clubs')} onClose={onClose}>
+      <div className="wrap fp__club">
         <div>
-          <h3 className="t-h3 fiche-h">{L('Flèches par saison', 'Flèches per season')}</h3>
-          <div className="table-scroll table-scroll--short">
-            <table className="table-app">
-              <caption className="sr-only">{L('Flèches du club par saison', 'Club Flèches per season')}</caption>
+          <h2 id="club-titre">{club.nom}</h2>
+          {connu ? (
+            <>
+              <p className="fp__phrase">
+                {L(
+                  `${fmt(club.nb)} Flèches homologuées depuis 1997 par ${fmt(club.participants)} fléchards, soit ${fmt(club.km)} km.`,
+                  `${fmt(club.nb)} validated Flèches since 1997 by ${fmt(club.participants)} riders, or ${fmt(club.km)} km.`,
+                )}
+              </p>
+              <p>
+                {L(
+                  `Le club est ${rang(club.rangKm)} aux kilomètres et ${rang(club.rangNb)} au nombre de Flèches.`,
+                  `The club ranks ${rang(club.rangKm)} by distance and ${rang(club.rangNb)} by number of Flèches.`,
+                )}
+              </p>
+              <dl className="fp__metaux">
+                {['O', 'A', 'B'].map((c) => (
+                  <div key={c} className={club[c] ? '' : 'est-nul'}>
+                    <dt><Badge code={c} /></dt>
+                    <dd>{fmt(club[c])}</dd>
+                  </div>
+                ))}
+              </dl>
+            </>
+          ) : (
+            <p className="fp__phrase">{L('Ce club compte 1 ou 2 fléchards. Ses chiffres ne sont pas affichés, ils permettraient de les reconnaître.', 'This club has 1 or 2 riders. Its figures are not shown, because they would identify them.')}</p>
+          )}
+          {club.code && <p className="fp__code">{L('Code du club', 'Club code')} {club.code}</p>}
+
+          <h3>{L('Ses fléchards', 'Its riders')}</h3>
+          {membres.length === 0 ? (
+            <p className="muted">{L('Ils apparaîtront ici à mesure qu’ils accepteront d’être nommés.', 'They will appear here as they agree to be named.')}</p>
+          ) : (
+            <ul className="fp__membres">
+              {membres.map((p) => (
+                <li key={p.id}>
+                  <button type="button" className="lien" onClick={() => onGo('annuaire', `pid=${p.id}`)}>{nomComplet(p)}</button>
+                  <span>{fmt(p.nb)} {p.nb > 1 ? 'Flèches' : 'Flèche'}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {annees.length > 0 && (
+          <div>
+            <table className="fp__annees">
+              <caption>{L('Saison par saison', 'Season by season')}</caption>
               <thead>
                 <tr>
-                  <th scope="col">{L('Année', 'Year')}</th>
-                  <th scope="col" className="num">
-                    Flèches
-                  </th>
-                  <th scope="col" className="num">
-                    Km
-                  </th>
+                  <th scope="col">{L('Saison', 'Season')}</th>
+                  <th scope="col" colSpan={2}>Flèches</th>
+                  <th scope="col" className="num">Km</th>
                 </tr>
               </thead>
               <tbody>
                 {annees.map((a) => (
                   <tr key={a.annee}>
                     <th scope="row">{a.annee}</th>
+                    <td className="fp__trait" aria-hidden="true">{a.nb != null && <i style={{ width: `${(100 * a.nb) / max}%` }} />}</td>
                     <td className="num">{fmt(a.nb)}</td>
                     <td className="num">{fmt(a.km)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            {annees.some((a) => a.nb == null) && (
+              <p className="fp__code">{L('Un tiret cache une saison dont les chiffres feraient reconnaître un fléchard.', 'A dash hides a season whose figures would identify a rider.')}</p>
+            )}
           </div>
-        </div>
-
-        <div>
-          <h3 className="t-h3 fiche-h">{L('Meilleurs fléchards', 'Top riders')}</h3>
-          {membres.length === 0 ? (
-            <p className="muted">{L('Les fléchards du club apparaîtront ici à mesure qu’ils accepteront d’être nommés.', 'The club’s riders will appear here as they agree to be named.')}</p>
-          ) : (
-            <div className="rows-app">
-              {membres.map((p) => (
-                <div className="row-app" key={p.id}>
-                  <span className="row-app__main">
-                    <button
-                      type="button"
-                      className="row-link"
-                      onClick={() => onGo('annuaire', `pid=${p.id}`)}
-                    >
-                      <b>
-                        {nomComplet(p)}
-                      </b>
-                    </button>
-                    <span className="muted">{p.sexe}</span>
-                  </span>
-                  <span className="row-app__meta">
-                    {fmt(p.nb)} {L('flèches', 'Flèches')} · {fmt(p.km)} km · {L('O', 'G')} {fmt(p.O)} · {L('A', 'S')}{' '}
-                    {fmt(p.A)} · B {fmt(p.B)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-          {membres.length === 40 && (
-            <p className="t-small muted">
-              {L(
-                "40 premiers fléchards affichés. Ouvrez l'annuaire pour la liste complète.",
-                'Top 40 riders shown. Open the directory for the full list.',
-              )}
-            </p>
-          )}
-        </div>
+        )}
       </div>
-    </section>
+    </PagePleine>
   )
 }

@@ -59,8 +59,8 @@ const DICT = {
   'f.results': ['résultats', 'results'],
   'f.advanced': ['Filtres avancés', 'Advanced filters'],
   'f.showing': [
-    'Affichage de {a} à {b} sur {n} résultats',
-    'Showing {a} to {b} of {n} results',
+    '{a} à {b} sur {n} fléchards',
+    '{a} to {b} of {n} riders',
   ],
   'f.sort': ['Trier par', 'Sort by'],
   'f.export': ['Exporter en CSV', 'Export CSV'],

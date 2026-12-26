@@ -1,21 +1,11 @@
-import { FORMULES } from '../lib/data.js'
 import { useLang } from '../lib/i18n.js'
 
-const NOM = { O: 'Or', A: 'Argent', B: 'Bronze' }
-const NOM_EN = { O: 'Gold', A: 'Silver', B: 'Bronze' }
+export const NOM = { O: 'Or', A: 'Argent', B: 'Bronze' }
+export const NOM_EN = { O: 'Gold', A: 'Silver', B: 'Bronze' }
 
-export default function Badge({ code, titre }) {
+/* Une formule s'écrit : le mot, dans l'encre de son métal. */
+export default function Badge({ code }) {
   const lang = useLang()
-  if (!code || !NOM[code]) return <span className="formule formule--vide">—</span>
-  const nom = lang === 'en' ? NOM_EN[code] : NOM[code]
-  return (
-    <span
-      className={`formule formule--${code}`}
-      title={titre ?? (lang === 'en' ? `${nom} formula` : `Formule ${nom}`)}
-    >
-      {nom}
-    </span>
-  )
+  if (!NOM[code]) return <span className="muted">—</span>
+  return <span className={`metal metal--${code}`}>{(lang === 'en' ? NOM_EN : NOM)[code]}</span>
 }
-
-export { FORMULES, NOM, NOM_EN }

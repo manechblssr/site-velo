@@ -53,7 +53,7 @@ export default function Recherche({ lang, fermer, onSearch }) {
           data.fleches
             .filter((f) => contient(norm(`fleche paris ${f.nom}`)))
             .slice(0, mots.join('') === 'fleche' ? 3 : 5)
-            .map((f) => ({ href: `#/carte/${f.id}`, titre: `Paris–${f.nom}`, lieu: fmtKm(f.km) })),
+            .map((f) => ({ href: `#/carte/${f.id}`, titre: `Paris-${f.nom}`, lieu: fmtKm(f.km) })),
         ],
         [
           L('Actualités', 'News'),

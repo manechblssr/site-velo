@@ -141,7 +141,7 @@ export default function Presentation({ lang, data }) {
               </h2>
             </div>
             <div className="table-scroll">
-              <table className="table-app table--20 table-app--mob table-app--mob-20">
+              <table className="table-app table--20">
                 <caption className="sr-only">
                   {L('Tableau officiel des 20 Flèches de France 2026', 'Official table of the 20 Flèches de France 2026')}
                 </caption>
@@ -182,9 +182,6 @@ export default function Presentation({ lang, data }) {
                               window.location.hash = `#/carte/${f.id}`
                             }}
                           >
-                            <span className="ref-nom__ico" aria-hidden="true">
-                              <Icon name="map-pin" size={14} />
-                            </span>
                             {f.nom}
                           </a>
                         </th>
@@ -206,7 +203,7 @@ export default function Presentation({ lang, data }) {
                             title={L('Tracé OpenRunner', 'OpenRunner route')}
                             aria-label={L(`Tracé OpenRunner de ${f.nom}`, `OpenRunner route for ${f.nom}`)}
                           >
-                            <Icon name="route" size={15} />
+                            {L('Tracé', 'Route')}
                           </a>
                           <a
                             href={f.pdf}
@@ -215,11 +212,8 @@ export default function Presentation({ lang, data }) {
                             title={L('Feuille de route (PDF)', 'Route sheet (PDF)')}
                             aria-label={L(`Feuille de route de ${f.nom} (PDF)`, `Route sheet for ${f.nom} (PDF)`)}
                           >
-                            <Icon name="file-text" size={15} />
+                            {L('Feuille', 'Sheet')}
                           </a>
-                          <span className="ref-go" aria-hidden="true">
-                            <Icon name="chevron-right" size={16} />
-                          </span>
                         </td>
                       </tr>
                     )

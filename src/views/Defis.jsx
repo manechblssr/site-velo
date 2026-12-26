@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Badge from '../components/Badge.jsx'
 import Icon from '../components/Icon.jsx'
+import Podium from '../components/Podium.jsx'
 import { makeT, useL, useLang, nomClub } from '../lib/i18n.js'
 import { fmt, norm, nomComplet, downloadCSV } from '../lib/data.js'
 
@@ -111,7 +112,7 @@ export default function Defis({ lang, data, routeParam = '' }) {
           ref={tabsRef}
           onKeyDown={onKeyDown}
         >
-          {ONGLETS.map(([id, label, en, ico]) => (
+          {ONGLETS.map(([id, label, en]) => (
             <button
               key={id}
               type="button"
@@ -123,7 +124,7 @@ export default function Defis({ lang, data, routeParam = '' }) {
               className="tab-app"
               onClick={() => choisir(id)}
             >
-              <Icon name={ico} size={15} /> {L(label, en)}
+              {L(label, en)}
             </button>
           ))}
         </div>
@@ -167,7 +168,7 @@ function Pager({ page, pages, total, unite, onPage, label }) {
         <Icon name="chevron-left" size={15} /> {L('Précédent', 'Previous')}
       </button>
       <span className="muted">
-        {L(`Page ${page} / ${pages} · ${fmt(total)} ${unite[0]}`, `Page ${page} / ${pages} · ${fmt(total)} ${unite[1]}`)}
+        {L(`Page ${page} sur ${pages}, ${fmt(total)} ${unite[0]}`, `Page ${page} of ${pages}, ${fmt(total)} ${unite[1]}`)}
       </span>
       <button
         type="button"
@@ -259,29 +260,15 @@ function ParFormule({ homologations, fleches, participants, lang }) {
 
   return (
     <>
-      <div className="toolbar" role="group" aria-label={L('Filtres de formule', 'Formula filters')}>
-        <div className="toolbar__field toolbar__field--seg">
-          <span className="toolbar__lbl" id="pf-formule-l">
-            <Icon name="medal" size={13} /> {t('f.formule')}
-          </span>
-          <div className="seg" role="radiogroup" aria-labelledby="pf-formule-l">
-            {METAUX.map(([f, fr, en]) => (
-              <button
-                key={f}
-                type="button"
-                role="radio"
-                aria-checked={formule === f}
-                className={`seg__btn seg__btn--${f}`}
-                onClick={() => setFormule(f)}
-              >
-                <span className="seg__dot" aria-hidden="true" />
-                {L(fr, en)} <span className="seg__n">{fmt(parCode[f])}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+      <Podium
+        label={t('f.formule')}
+        valeur={formule}
+        onChange={setFormule}
+        choix={METAUX.map(([f, fr, en]) => [f, L(fr, en), <>{fmt(parCode[f])} <i>{L('homologations', 'validated rides')}</i></>])}
+      />
+      <div className="toolbar" role="group" aria-label={L('Filtres', 'Filters')}>
         <div className="toolbar__field">
-          <label htmlFor="pf-fleche"><Icon name="route" size={13} /> {t('f.fleche')}</label>
+          <label htmlFor="pf-fleche">{t('f.fleche')}</label>
           <select id="pf-fleche" value={fleche} onChange={(e) => setFleche(e.target.value)}>
             <option value="">{L('Toutes les Flèches', 'All Flèches')}</option>
             {fleches.map((f) => (
@@ -292,7 +279,7 @@ function ParFormule({ homologations, fleches, participants, lang }) {
           </select>
         </div>
         <div className="toolbar__field toolbar__field--wide">
-          <label htmlFor="pf-q"><Icon name="search" size={13} /> {t('nav.search')}</label>
+          <label htmlFor="pf-q">{t('nav.search')}</label>
           <input
             id="pf-q"
             type="search"
@@ -320,26 +307,26 @@ function ParFormule({ homologations, fleches, participants, lang }) {
               </button>
             )}
             <button type="button" className="btn btn--secondary btn--sm" onClick={exportCSV} disabled={!lignes.length}>
-              <Icon name="download" size={15} /> {t('f.export')}
+              {t('f.export')}
             </button>
           </>
         }
       >
-        <b>{fmt(lignes.length)}</b> {L('homologations', 'validated rides')} <Badge code={formule} />
-        {fleche && <span className="muted"> · {nomFleche.get(fleche) ?? fleche}</span>}
+        <b>{fmt(lignes.length)}</b> {L('homologations en', 'validated rides in')} <Badge code={formule} />
+        {fleche && <> {L('sur', 'to')} {nomFleche.get(fleche) ?? fleche}</>}
       </Resultbar>
 
       {lignes.length === 0 ? (
         <p className="empty">{L('Aucune homologation ne correspond à ces filtres.', 'No validated ride matches these filters.')}</p>
       ) : (
         <div className="table-scroll">
-          <table className="table-app table-app--stack">
+          <table className="table-app">
             <thead>
               <tr>
                 <th scope="col">{t('f.fleche')}</th>
                 <th scope="col">{L('Fléchard', 'Rider')}</th>
                 <th scope="col">{t('t.year')}</th>
-                {avecClub && <th scope="col">{t('t.club')}</th>}
+                {avecClub && <th scope="col" className="large-seul">{t('t.club')}</th>}
               </tr>
             </thead>
             <tbody>
@@ -356,7 +343,7 @@ function ParFormule({ homologations, fleches, participants, lang }) {
                     )}
                   </td>
                   <td data-label={t('t.year')}>{h.annee}</td>
-                  {avecClub && <td data-label={t('t.club')}>{nomClub(byId.get(h.pid)?.club, lang) || '—'}</td>}
+                  {avecClub && <td className="large-seul">{nomClub(byId.get(h.pid)?.club, lang) || '—'}</td>}
                 </tr>
               ))}
             </tbody>
@@ -415,7 +402,7 @@ function Pionnier({ defis, fleches, homologations, participants }) {
         </a>{' '}
         <span className="muted">
           {saison}
-          {p?.club ? ` · ${nomClub(p.club, lang)}` : ''}
+          {p?.club ? `, ${nomClub(p.club, lang)}` : ''}
         </span>
       </>
     )
@@ -427,16 +414,13 @@ function Pionnier({ defis, fleches, homologations, participants }) {
         {L('Les 5 formules longtemps vierges', 'The 5 long-unachieved formulas')}
       </h3>
       <div className="table-scroll">
-        <table className="table-app table-app--stack">
+        <table className="table-app">
           <thead>
             <tr>
               <th scope="col">{L('Flèche', 'Flèche')}</th>
               <th scope="col">{L('Formule', 'Formula')}</th>
-              <th scope="col">{L('Statut', 'Status')}</th>
               <th scope="col">{L('Premier lauréat', 'First achiever')}</th>
-              <th scope="col" className="num">
-                {L('Homologations', 'Validated rides')}
-              </th>
+              <th scope="col" className="num">{L('Fois', 'Times')}</th>
             </tr>
           </thead>
           <tbody>
@@ -446,14 +430,7 @@ function Pionnier({ defis, fleches, homologations, participants }) {
                 <td data-label={L('Formule', 'Formula')}>
                   <Badge code={v.formule} />
                 </td>
-                <td data-label={L('Statut', 'Status')}>
-                  {!v.premier ? (
-                    <span className="chip">{L('encore vierge', 'still unachieved')}</span>
-                  ) : (
-                    <span className="chip chip--actif">{L(`réalisée en ${v.premier[1]}`, `achieved in ${v.premier[1]}`)}</span>
-                  )}
-                </td>
-                <td data-label={L('Premier lauréat', 'First achiever')} className="cell-wide">{v.premier ? <Laureat h={v.premier} /> : '—'}</td>
+                <td data-label={L('Premier lauréat', 'First achiever')} className="cell-wide">{v.premier ? <Laureat h={v.premier} /> : <span className="muted">{L('encore vierge', 'not achieved yet')}</span>}</td>
                 <td data-label={L('Homologations', 'Validated rides')} className="num">{v.nb}</td>
               </tr>
             ))}
@@ -463,7 +440,7 @@ function Pionnier({ defis, fleches, homologations, participants }) {
 
       <h3 className="t-h3 fiche-h">{L(`Premier lauréat par formule (de 1997 à ${derniere})`, `First achiever per formula (1997 to ${derniere})`)}</h3>
       <div className="table-scroll">
-        <table className="table-app table-app--stack">
+        <table className="table-app">
           <thead>
             <tr>
               <th scope="col">{L('Flèche', 'Flèche')}</th>
@@ -518,9 +495,6 @@ function Tally({ f, n, total }) {
       <span className="tally__n">
         {n}
         <small>/{total}</small>
-      </span>
-      <span className="tally__bar" aria-hidden="true">
-        <span style={{ width: `${Math.min(100, (n / total) * 100)}%` }} />
       </span>
     </span>
   )
@@ -650,25 +624,17 @@ function Complete({ defis, participants, homologations, fleches, lang }) {
 
   return (
     <>
-      <div className="kpis kpis--complete">
-        <div className="kpi">
-          <b className="kpi__v">{defis.complete.length}</b>
-          <span className="kpi__l">{L('Lauréats de La Complète', 'Complete finishers')}</span>
-        </div>
-        <div className="kpi">
-          <b className="kpi__v">{defis.complete.filter((c) => c.sexe === 'H').length}</b>
-          <span className="kpi__l">{L('Hommes', 'Men')}</span>
-        </div>
-        <div className="kpi">
-          <b className="kpi__v">{defis.complete.filter((c) => c.sexe === 'F').length}</b>
-          <span className="kpi__l">{L('Femmes', 'Women')}</span>
-        </div>
-      </div>
+      <p className="chapeau">
+        {L(
+          `${defis.complete.length} fléchards ont fait les 20 parcours, dont ${defis.complete.filter((c) => c.sexe === 'F').length} femmes.`,
+          `${defis.complete.length} riders have ridden all 20 routes, ${defis.complete.filter((c) => c.sexe === 'F').length} of them women.`,
+        )}
+      </p>
 
       <div className="toolbar" role="group" aria-label={L('Filtres de La Complète', 'The Complete filters')}>
         <div className="toolbar__field toolbar__field--seg">
           <span className="toolbar__lbl" id="cp-metal-l">
-            <Icon name="medal" size={13} /> {L('Les 20 Flèches en…', 'All 20 Flèches in…')}
+            {L('Les 20 Flèches en', 'All 20 Flèches in')}
           </span>
           <div className="checks" role="group" aria-labelledby="cp-metal-l">
             {METAUX.map(([f, fr, en]) => (
@@ -680,7 +646,7 @@ function Complete({ defis, participants, homologations, fleches, lang }) {
           </div>
         </div>
         <div className="toolbar__field">
-          <label htmlFor="cp-sexe"><Icon name="user" size={13} /> {t('f.sexe')}</label>
+          <label htmlFor="cp-sexe">{t('f.sexe')}</label>
           <select id="cp-sexe" value={sexe} onChange={(e) => setSexe(e.target.value)}>
             <option value="">{t('f.all')}</option>
             <option value="H">{L('Hommes', 'Men')}</option>
@@ -688,7 +654,7 @@ function Complete({ defis, participants, homologations, fleches, lang }) {
           </select>
         </div>
         <div className="toolbar__field toolbar__field--wide">
-          <label htmlFor="cp-q"><Icon name="search" size={13} /> {t('nav.search')}</label>
+          <label htmlFor="cp-q">{t('nav.search')}</label>
           <input
             id="cp-q"
             type="search"
@@ -709,7 +675,7 @@ function Complete({ defis, participants, homologations, fleches, lang }) {
               </button>
             )}
             <button type="button" className="btn btn--secondary btn--sm" onClick={exportCSV} disabled={!liste.length}>
-              <Icon name="download" size={15} /> {t('f.export')}
+              {t('f.export')}
             </button>
           </>
         }
@@ -742,19 +708,19 @@ function Complete({ defis, participants, homologations, fleches, lang }) {
 
       {liste.length > 0 && (
         <div className="table-scroll">
-          <table className="table-app table-app--stack table-app--complete">
+          <table className="table-app table-app--complete">
             <thead>
               <tr>
                 {th('nom', L('Cycliste', 'Rider'))}
                 {METAUX.map(([f, fr, en]) =>
                   th(
                     f,
-                    <Badge code={f} titre={L(`Flèches faites en ${fr.toLowerCase()}`, `Flèches ridden in ${en.toLowerCase()}`)} />,
+                    <Badge code={f} />,
                     'col-metal',
                   ),
                 )}
-                {th('nb', L('Homologations', 'Validated rides'), 'num')}
-                <th scope="col">{L('Période', 'Period')}</th>
+                {th('nb', 'Flèches', 'num')}
+                <th scope="col" className="large-seul">{L('Période', 'Period')}</th>
               </tr>
             </thead>
             <tbody>
@@ -766,9 +732,6 @@ function Complete({ defis, participants, homologations, fleches, lang }) {
                         <a className="link" href={`#/annuaire/pid=${c.id}`}>
                           {nomComplet(c)}
                         </a>
-                        <span className="muted" aria-label={c.sexe === 'F' ? L('femme', 'woman') : L('homme', 'man')}>
-                          {c.sexe === 'F' ? ' ♀' : ' ♂'}
-                        </span>
                       </span>
                       {c.club && <span className="cell-sub">{nomClub(c.club, lang)}</span>}
                     </th>
@@ -780,8 +743,8 @@ function Complete({ defis, participants, homologations, fleches, lang }) {
                     <td data-label={L('Homologations', 'Validated rides')} className="num">
                       {c.nb}
                     </td>
-                    <td data-label={L('Période', 'Period')} className="cell-period">
-                      {c.premiereAnnee === c.derniereAnnee ? c.premiereAnnee : `${c.premiereAnnee} – ${c.derniereAnnee}`}
+                    <td data-label={L('Période', 'Period')} className="cell-period large-seul">
+                      {c.premiereAnnee === c.derniereAnnee ? c.premiereAnnee : L(`${c.premiereAnnee} à ${c.derniereAnnee}`, `${c.premiereAnnee} to ${c.derniereAnnee}`)}
                     </td>
                   </tr>
                 )
@@ -817,15 +780,12 @@ function Express({ defis }) {
   const liste = defis.express ?? []
   return (
     <>
-      <div className="kpis kpis--complete">
-        <div className="kpi">
-          <b className="kpi__v">{liste.length}</b>
-          <span className="kpi__l">{L('Complètes express (20 Flèches en 12 mois)', 'Express Completes (20 Flèches in 12 months)')}</span>
-        </div>
-      </div>
+      <p className="chapeau">
+        {L(`${liste.length} fléchards ont fait les 20 Flèches en moins de douze mois.`, `${liste.length} riders have completed all 20 Flèches within twelve months.`)}
+      </p>
 
       <div className="table-scroll">
-        <table className="table-app table-app--stack">
+        <table className="table-app">
           <thead>
             <tr>
               <th scope="col">{L('Cycliste', 'Rider')}</th>
@@ -841,7 +801,6 @@ function Express({ defis }) {
                     <a className="link" href={`#/annuaire/pid=${e.c}`}>
                       {nomComplet(e.p)}
                     </a>
-                    <span className="muted">{e.p.sexe === 'F' ? ' ♀' : ' ♂'}</span>
                   </span>
                   {e.p.club && <span className="cell-sub">{nomClub(e.p.club, lang)}</span>}
                 </th>

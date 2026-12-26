@@ -7,6 +7,7 @@ import '@fontsource-variable/jost/wght.css'
 import '@fontsource-variable/jost/wght-italic.css'
 import './styles.css'
 import './site.css'
+import './fleches.css'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
