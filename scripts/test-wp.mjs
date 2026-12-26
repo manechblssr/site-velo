@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url'
 import { MOTIF_CODE, construirePublication } from './publication.mjs'
 
 const RACINE = join(dirname(fileURLToPath(import.meta.url)), '..')
-const PORT = 9417
+const PORT = Number(process.env.FDF_TEST_PORT) || 9417 // réglable si un autre essai tourne déjà
 const URL_WP = `http://127.0.0.1:${PORT}`
 const API = `${URL_WP}/wp-json/fdf/v1/`
 const lire = (...f) => JSON.parse(readFileSync(join(RACINE, ...f), 'utf8'))
