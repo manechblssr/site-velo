@@ -1,0 +1,19 @@
+#!/bin/sh
+# Rien ne part sur GitHub si un nom de fléchard ou un fichier privé s'y trouve.
+# Le dépôt est public : une fois envoyé, un nom reste dans l'historique.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+# Tous les fichiers des commits à envoyer, même supprimés depuis.
+while read -r _ref sha _distant _shad; do
+  case "$sha" in *[!0]*) ;; *) continue ;; esac
+  suspects=$(git -c core.quotepath=off log --format= --name-only "$sha" --not --remotes=origin |
+    sort -u | grep -iE '^prive/|\.xlsx?$|\.ods$|sauvegarde.*\.json$|consentements.*\.(csv|json)$|base-fleches|(^|/)\.env' |
+    grep -v 'Calculateur-fleches-')
+  if [ -n "$suspects" ]; then
+    echo "Envoi annulé, fichiers privés dans les commits à envoyer :"
+    echo "$suspects"
+    exit 1
+  fi
+done
+
+node scripts/verifier-anonymat.mjs public src wordpress scripts || { echo "Envoi annulé."; exit 1; }

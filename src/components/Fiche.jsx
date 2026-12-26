@@ -198,7 +198,7 @@ export default function Fiche({ lang, data, participant, onFleche, onClose }) {
             {p.club && (
               <li>
                 <Icon name="building" size={15} />
-                <span>{[nomClub(p.club, lang), p.fede].filter(Boolean).join(' · ')}</span>
+                <span>{[nomClub(p.club, lang), p.fede].filter(Boolean).join(', ')}</span>
               </li>
             )}
             {p.tranche && nomTranche(p.tranche, lang) && (
@@ -214,7 +214,7 @@ export default function Fiche({ lang, data, participant, onFleche, onClose }) {
               <p className="fx-express__t">
                 <Icon name="zap" size={15} />
                 <b>
-                  {L('Complète express — 20 Flèches en 12 mois', 'Express Complete — 20 Flèches in 12 months')}
+                  {L('Complète express, 20 Flèches en 12 mois', 'Express Complete, 20 Flèches in 12 months')}
                 </b>
               </p>
               <p className="fx-express__d">
@@ -327,10 +327,10 @@ export default function Fiche({ lang, data, participant, onFleche, onClose }) {
                         title={
                           h
                             ? L(
-                                `${f.nom} — meilleure formule ${NOM(h.formule) ?? '—'}, ${n} fois`,
-                                `${f.nom} — best formula ${NOM(h.formule) ?? '—'}, ${n} time${n > 1 ? 's' : ''}`,
+                                `${f.nom}, meilleure formule ${NOM(h.formule) ?? '—'}, ${n} fois`,
+                                `${f.nom}, best formula ${NOM(h.formule) ?? '—'}, ${n} time${n > 1 ? 's' : ''}`,
                               )
-                            : L(`${f.nom} — à réaliser`, `${f.nom} — still to ride`)
+                            : L(`${f.nom}, à réaliser`, `${f.nom}, still to ride`)
                         }
                       >
                         <span className="fx-cell__ico">
@@ -340,7 +340,7 @@ export default function Fiche({ lang, data, participant, onFleche, onClose }) {
                         <span className="fx-cell__meta">
                           {h ? (
                             <>
-                              {NOM(h.formule) ?? '—'} · {h.annee}
+                              {NOM(h.formule) ?? '—'} {h.annee}
                               {n > 1 && <em>×{n}</em>}
                             </>
                           ) : (

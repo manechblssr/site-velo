@@ -3,51 +3,68 @@ name: Déployer sur GitHub Pages
 on:
   push:
     branches: [main]
+  # chaque nuit : titres des actualités et agenda du club
+  schedule:
+    - cron: '17 3 * * *'
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+# Aucun droit par défaut : chaque étape reçoit seulement ce qu'il lui faut.
+permissions: {}
 
 concurrency:
   group: pages
   cancel-in-progress: true
 
+# Les actions sont désignées par leur empreinte : une version ne peut pas être
+# remplacée en douce. Dependabot propose les mises à jour.
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Récupérer le site
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - name: Installer Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
 
       - name: Installer les dépendances
-        run: npm ci
+        run: npm ci --ignore-scripts
 
-      - name: Build
+      # si le site du club ne répond pas, les fichiers du dépôt servent
+      - name: Lire les actualités et l'agenda du club
+        run: node scripts/importer-actu.mjs
+        continue-on-error: true
+
+      - name: Construire
         run: npm run build
 
-      - name: Configurer Pages
-        uses: actions/configure-pages@v5
+      - name: Vérifier que rien de privé ne part en ligne
+        run: npm run verifier
 
-      - name: Upload du artefact
-        uses: actions/upload-pages-artifact@v3
+      - name: Préparer l'envoi
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: dist
 
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Déployer
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5

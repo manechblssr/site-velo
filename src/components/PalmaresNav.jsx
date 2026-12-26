@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react'
-import Icon from './Icon.jsx'
 import { useRoute } from '../lib/store.jsx'
 import { useL } from '../lib/i18n.js'
 
@@ -7,9 +6,9 @@ import { useL } from '../lib/i18n.js'
    adresse (#/annuaire, #/clubs, #/evolution) : les liens existants vers une
    fiche (#/annuaire/pid=…) continuent de fonctionner. */
 export const SOUS_PALMARES = [
-  ['annuaire', 'Palmarès individuel', 'Individual records', 'user'],
-  ['clubs', 'Palmarès club', 'Club records', 'building'],
-  ['evolution', 'Évolution annuelle', 'Year by year', 'bar-chart'],
+  ['annuaire', 'Palmarès individuel', 'Individual records'],
+  ['clubs', 'Palmarès club', 'Club records'],
+  ['evolution', 'Évolution annuelle', 'Year by year'],
 ]
 export const VUES_PALMARES = SOUS_PALMARES.map((s) => s[0])
 
@@ -25,10 +24,7 @@ export default function PalmaresNav({ actif }) {
   }, [actif])
   return (
     <nav ref={ref} className="tabs-app tabs-app--defis palmares-nav" aria-label={L('Palmarès', 'Records')}>
-      <span className="palmares-nav__titre" aria-hidden="true">
-        <Icon name="trophy" size={16} /> {L('Palmarès', 'Records')}
-      </span>
-      {SOUS_PALMARES.map(([vue, fr, en, ico]) => (
+      {SOUS_PALMARES.map(([vue, fr, en]) => (
         <a
           key={vue}
           href={`#/${vue}`}
@@ -39,7 +35,7 @@ export default function PalmaresNav({ actif }) {
             if (actif !== vue) go(vue)
           }}
         >
-          <Icon name={ico} size={15} /> {L(fr, en)}
+          {L(fr, en)}
         </a>
       ))}
     </nav>

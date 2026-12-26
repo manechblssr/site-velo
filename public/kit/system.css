@@ -459,7 +459,6 @@ html[data-buttons="pill"] { --btn-glyph: url("data:image/svg+xml,%3Csvg xmlns='h
 html[data-buttons="arrow"] { --btn-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1.5 6h8.5M6.5 2.5 10 6l-3.5 3.5' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 @media (hover: hover) and (pointer: fine) { html:is([data-buttons="pill"], [data-buttons="arrow"]) .btn:hover::after { transform: translateX(3px); } }
 .btn:active { transform: translateY(1px) scale(.985); }
-.btn--arrow::after { content: "\2192"; transition: transform var(--dur) var(--ease); }
 @media (hover: hover) and (pointer: fine) { .btn--arrow:hover::after { transform: translateX(3px); } }
 /* the drawn arrow (assets/motion: its stem grows and its head moves 3px on hover), the last child of
    a primary button, a pill or a link: <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
@@ -483,7 +482,6 @@ html[data-buttons="arrow"] { --btn-glyph: url("data:image/svg+xml,%3Csvg xmlns='
         text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px;
         transition: text-decoration-color var(--dur) var(--ease); }
 .link:hover { text-decoration-color: currentColor; }
-.link::after { content: "\2192"; display: inline-block; text-decoration: none; transition: transform var(--dur) var(--ease); }
 @media (hover: hover) and (pointer: fine) { .link:hover::after { transform: translateX(3px); } }
 .pill { display: inline-flex; align-items: center; gap: var(--s-2); height: 32px; padding: 0 var(--s-3);
         border-radius: 999px; border: 1px solid var(--line); background: var(--card);

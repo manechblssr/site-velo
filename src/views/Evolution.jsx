@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react'
 import PalmaresNav from '../components/PalmaresNav.jsx'
+import GraphiqueAnnees from '../components/GraphiqueAnnees.jsx'
+import TotauxFleches from '../components/TotauxFleches.jsx'
+import { AVANT_1997, HOMOLOGUEES_AVANT_1997, SOURCES } from '../lib/histoire.js'
 import { fmt, fmtKm } from '../lib/data.js'
 import { useL } from '../lib/i18n.js'
 
@@ -82,8 +85,6 @@ export default function Evolution({ data }) {
     ]
   }, [annees, L])
 
-  const premiere = annees.length ? Math.min(...annees.map((a) => a.annee)) : null
-  const derniere = annees.length ? Math.max(...annees.map((a) => a.annee)) : null
   const total = (key) => annees.reduce((s, a) => s + (a[key] || 0), 0)
 
   return (
@@ -92,17 +93,45 @@ export default function Evolution({ data }) {
         <PalmaresNav actif="evolution" />
 
         <div className="section-head section-head--row">
-          <h1 id="h-evolution" className="t-h2">
-            {L('Évolution annuelle', 'Year by year')}{' '}
-            <span className="muted">
-              {annees.length} {L('saisons', 'seasons')}
-              {premiere && ` · ${premiere} – ${derniere}`}
-            </span>
-          </h1>
+          <h1 id="h-evolution" className="t-h2">{L('Évolution annuelle', 'Year by year')}</h1>
         </div>
 
+        <p className="chapeau">
+          {L(
+            `Environ ${fmt(Math.round((HOMOLOGUEES_AVANT_1997 + total('nb')) / 100) * 100)} Flèches ont été homologuées depuis 1954, dont ${fmt(HOMOLOGUEES_AVANT_1997)} avant 1997.`,
+            `About ${fmt(Math.round((HOMOLOGUEES_AVANT_1997 + total('nb')) / 100) * 100)} Flèches have been validated since 1954, ${fmt(HOMOLOGUEES_AVANT_1997)} of them before 1997.`,
+          )}
+        </p>
+        <GraphiqueAnnees annees={annees} />
+        <p className="note">
+          {L(
+            'Le palmarès nominatif commence en 1997 : les listes plus anciennes sont dans les fichiers papier du club. Aucun chiffre annuel n’est connu entre 1954 et 1974.',
+            'The rider-by-rider records start in 1997; older lists are in the club’s card files. No yearly figures are known between 1954 and 1974.',
+          )}{' '}
+          <a href={SOURCES[2008]} target="_blank" rel="noreferrer">{L('Brochure 2008 du club (PDF)', 'Club brochure, 2008 (PDF, in French)')}</a>
+        </p>
+        <details className="depli">
+          <summary>{L('Voir les chiffres de 1975 à 1996', 'See the 1975 to 1996 figures')}</summary>
+          <ul className="depli__annees">
+            {Object.entries(AVANT_1997).map(([an, n]) => (
+              <li key={an}><b>{an}</b> {fmt(n)}</li>
+            ))}
+          </ul>
+        </details>
+
         <div className="section-head">
-          <h2 className="t-h3 palmares-h3">{L('Têtes de classement', 'Top of the table')}</h2>
+          <h2 className="titre-2">{L('Chaque Flèche depuis 1954', 'Each Flèche since 1954')}</h2>
+        </div>
+        <TotauxFleches fleches={data.fleches} />
+        <p className="note">
+          {L(
+            'Les homologations de chaque Flèche sont numérotées à la suite depuis 1954. Le premier numéro de 1997 donne donc le total d’avant.',
+            'Rides on each Flèche have been numbered in sequence since 1954, so the first number of 1997 gives the earlier total.',
+          )}
+        </p>
+
+        <div className="section-head">
+          <h2 className="titre-2">{L('Meilleures saisons depuis 1997', 'Best seasons since 1997')}</h2>
         </div>
         <div className="kpis kpis--records kpis--records-6">
           {tetes.map(([titre, top, format]) => (
@@ -122,7 +151,7 @@ export default function Evolution({ data }) {
         </div>
 
         <div className="section-head">
-          <h2 className="t-h3 palmares-h3">{L('Saison par saison', 'Season by season')}</h2>
+          <h2 className="titre-2">{L('Saison par saison', 'Season by season')}</h2>
           <p className="muted palmares-hint">
             {L('Cliquez sur le haut d’une colonne pour la trier ; un second clic inverse l’ordre.', 'Click a column header to sort; click again to reverse.')}
           </p>

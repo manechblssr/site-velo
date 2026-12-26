@@ -229,15 +229,15 @@ export default function Annuaire({ lang, data, routeParam }) {
         <PalmaresNav actif="annuaire" />
         <div className="section-head section-head--row">
           <h1 id="h-annuaire" className="t-h2">
-            {t('view.annuaire')}{' '}
-            <span className="muted">
-              {L(
-                `${fmt(meta.participants)} personnes · ${fmt(meta.homologations)} homologations`,
-                `${fmt(meta.participants)} riders · ${fmt(meta.homologations)} validated rides`,
-              )}
-            </span>
+            {t('view.annuaire')}
           </h1>
         </div>
+        <p className="chapeau">
+          {L(
+            `${fmt(meta.participants)} fléchards et ${fmt(meta.homologations)} homologations depuis 1997. Chaque fléchard porte un code tant qu’il n’a pas accepté que son nom soit affiché.`,
+            `${fmt(meta.participants)} riders and ${fmt(meta.homologations)} validated rides since 1997. Each rider appears as a code until they agree to show their name.`,
+          )}
+        </p>
         <div className="toolbar toolbar--main" role="search" aria-label={L("Filtres de l'annuaire", 'Directory filters')}>
           <div className="toolbar__field toolbar__field--wide">
             <label htmlFor="an-q"><Icon name="search" size={13} /> {t('f.search')}</label>
@@ -394,11 +394,11 @@ export default function Annuaire({ lang, data, routeParam }) {
                 }}
               >
                 <option value="nb">{L('Nombre de flèches', 'Number of Flèches')}</option>
-                {avecClub && <option value="club">{L('Club (A → Z)', 'Club (A → Z)')}</option>}
+                {avecClub && <option value="club">{L('Club (A à Z)', 'Club (A à Z)')}</option>}
                 <option value="distinctes">{L('Flèches distinctes', 'Distinct Flèches')}</option>
                 <option value="km">{L('Kilomètres', 'Kilometres')}</option>
                 <option value="recent">{L('Dernière participation', 'Most recent ride')}</option>
-                <option value="nom">{L('Fléchard (A → Z)', 'Rider (A → Z)')}</option>
+                <option value="nom">{L('Fléchard (A à Z)', 'Rider (A à Z)')}</option>
               </select>
             </div>
 
@@ -426,8 +426,7 @@ export default function Annuaire({ lang, data, routeParam }) {
 
         <div className="result-line">
           <span className="result-line__count">
-            <strong>{fmt(liste.length)}</strong> {t('f.results')}
-            <span className="muted"> · {range}</span>
+            <span><strong>{fmt(liste.length)}</strong> {t('f.results')}, <span className="muted">{range}</span></span>
           </span>
           {actifs.length > 0 && (
             <button
@@ -498,22 +497,22 @@ export default function Annuaire({ lang, data, routeParam }) {
                     </td>
                     <td className="cell-wide" data-label={t('t.formule')}>
                       <span className="fo-mini">
-                        <Badge code="O" />
-                        <b>{a.O}</b>
-                        <Badge code="A" />
-                        <b>{a.A}</b>
-                        <Badge code="B" />
-                        <b>{a.B}</b>
+                        {['O', 'A', 'B'].map((c) => (
+                          <span key={c} className={a[c] ? undefined : 'est-nul'}>
+                            <Badge code={c} />
+                            <b>{a[c]}</b>
+                          </span>
+                        ))}
                       </span>
                     </td>
                     <td className="cell-action">
                       <button
                         type="button"
-                        className="btn btn--secondary btn--sm"
+                        className="btn btn--discret btn--sm"
                         aria-label={`${t('t.view')} : ${nomComplet(p)}`}
                         onClick={() => setOuvert(p)}
                       >
-                        <Icon name="user" size={15} /> {t('t.viewShort')}
+                        {t('t.viewShort')}
                       </button>
                     </td>
                   </tr>

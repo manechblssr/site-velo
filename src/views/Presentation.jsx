@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useMemo } from 'react'
 import Icon from '../components/Icon.jsx'
-import { makeT, pick } from '../lib/i18n.js'
+import CarteFleches from '../components/CarteFleches.jsx'
+import { INSCRIPTION } from '../components/Header.jsx'
+import { pick } from '../lib/i18n.js'
 import { fmt } from '../lib/data.js'
 
 /* Les 5 encarts de la page officielle, dans la rédaction du site de
@@ -8,35 +10,30 @@ import { fmt } from '../lib/data.js'
 
 const ENCARTS = [
   {
-    i: 'map',
     q: "C'est quoi ?",
     qe: 'What is it?',
     r: "20 parcours 100 % route, au départ ou à l'arrivée de Paris.",
     re: '20 all-road routes, starting from or finishing in Paris.',
   },
   {
-    i: 'calendar',
     q: 'Quand ?',
     qe: 'When?',
     r: "Des randonnées permanentes : vous partez quand vous voulez, la flèche est ouverte toute l'année.",
     re: 'Permanent rides: set off whenever you like, every Flèche is open all year round.',
   },
   {
-    i: 'timer',
     q: 'Quel délai ?',
     qe: 'Time limits?',
     r: 'Trois formules pour valider votre flèche : Or, Argent ou Bronze.',
     re: 'Three formulas to validate your Flèche: Gold, Silver or Bronze.',
   },
   {
-    i: 'euro',
     q: "C'est combien ?",
     qe: 'How much?',
     r: 'Un tarif tout doux, et gratuit pour les mineurs.',
     re: 'A gentle fee, and free for under-18s.',
   },
   {
-    i: 'mail',
     q: "Où s'inscrire ?",
     qe: 'Where to sign up?',
     r: 'Uniquement en ligne sur myaccount.audax-club-parisien.com.',
@@ -53,202 +50,96 @@ const TARIFS = [
 
 const DEFS_CARDS = [
   {
-    i: 'trophy',
     titre: 'La Complète',
     titreEn: 'The Complete',
     texte:
       'Valider les 20 Flèches de France. Depuis 1997, une centaine de cyclotouristes y sont parvenus sur le cycle complet.',
     texteEn:
       'Validate all 20 Flèches de France. Since 1997, over a hundred riders have completed the full cycle.',
-    vue: 'defis',
+    vue: 'complete',
   },
   {
-    i: 'timer',
     titre: 'La Complète express',
     titreEn: 'The Express Complete',
     texte:
       "Les 20 Flèches en une seule année des Flèches (du 1er octobre au 30 septembre), soit près de 11 200 km en douze mois.",
     texteEn:
       'All 20 Flèches within a single Flèches year (1 October to 30 September): nearly 11,200 km in twelve months.',
-    vue: 'defis',
+    vue: 'express',
   },
   {
-    i: 'medal',
     titre: 'Le combiné',
     titreEn: 'The combined',
     texte:
       'Couplage des Flèches de France avec les Relais de France : deux défis, un même carnet.',
     texteEn: 'The Flèches de France paired with the Relais de France: two challenges, one record book.',
-    vue: 'defis',
+    vue: 'combine',
   },
   {
-    i: 'flag',
     titre: 'Le pionnier',
     titreEn: 'The pioneer',
     texte:
       'Être le premier à homologuer une formule sur une flèche. Certaines combinaisons restent vierges depuis 1997.',
     texteEn:
       'Be the first to validate a given formula on a Flèche. Some combinations have stayed unachieved since 1997.',
-    vue: 'defis',
+    vue: 'pionnier',
   },
 ]
 
 export default function Presentation({ lang, data }) {
-  const t = makeT(lang)
   const L = pick(lang)
-  const { fleches, meta, defis } = data
-  const cue = useRef(null)
+  const { fleches, defis } = data
 
   const vierges = useMemo(
     () => Object.values(defis.pionniers).flatMap((f) => Object.values(f)).filter((p) => !p).length,
     [defis],
   )
 
-  /* Invite à défiler : elle s'efface en fondu au fil du défilement (320 px
-     suffisent) et redevient pleine quand on remonte. Opacité pilotée en
-     rAF sur le nœud lui-même : aucun rendu React à chaque frame. */
-  useEffect(() => {
-    const el = cue.current
-    if (!el) return
-    let raf = 0
-    const maj = () => {
-      raf = 0
-      const y = window.scrollY
-      const o = Math.min(1, Math.max(0, 1 - y / 320))
-      el.style.opacity = o.toFixed(3)
-      el.style.visibility = o <= 0.02 ? 'hidden' : 'visible'
-      el.style.pointerEvents = o < 0.15 ? 'none' : ''
-    }
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(maj)
-    }
-    maj()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => {
-      window.removeEventListener('scroll', onScroll)
-      if (raf) cancelAnimationFrame(raf)
-    }
-  }, [])
-
-  /* Invite à défiler : descente douce vers le premier bloc, sans changer
-     de hash (l'ancre resterait dans la route) et sans animation pour qui
-     a demandé un système réduit. */
-  const descendre = () => {
-    const cible = document.getElementById('h-encarts')
-    if (!cible) return
-    const reduit = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    cible.scrollIntoView({ behavior: reduit ? 'auto' : 'smooth', block: 'start' })
-  }
-
   return (
     <>
-      <section className="hero hero-split" data-enter>
-        <div className="wrap hero-split__in">
-          <div className="hero-copy">
-            <p className="hero-kicker">Audax Club Parisien · {L('depuis 1954', 'since 1954')}</p>
-            <h1 className="t-h1">{L('Les Flèches de France', 'The Flèches de France')}</h1>
-            <p className="t-lead hero-slogan">
-              {L(
-                "« Elles sortent du carquois de l'imagination, elles fusent à travers toute la France et piquent le sentiment de la découverte ! »",
-                '“They fly from the quiver of the imagination, shoot across the whole of France and spark the thrill of discovery!”',
-              )}
-            </p>
-            <p className="hero-facts">
-              <b>{fleches.length} {L('flèches', 'Flèches')}</b> · {fmt(fleches.reduce((s, f) => s + f.km, 0))} km
-            </p>
-            <div className="btn-row">
-              <a
-                className="btn btn--primary"
-                href="#/annuaire"
-                onClick={(e) => {
-                  e.preventDefault()
-                  window.location.hash = '#/annuaire'
-                }}
-              >
-                {L('Consulter le palmarès', 'Browse the records')}
-              </a>
-              <a
-                className="btn btn--primary"
-                href="#/carte"
-                onClick={(e) => {
-                  e.preventDefault()
-                  window.location.hash = '#/carte'
-                }}
-              >
-                {L('Voir la carte', 'View the map')}
-              </a>
-            </div>
-          </div>
-          <div className="hero-stage">
-            <img
-              className="visuel hero-img"
-              src="./assets/carte-fleches.png"
-              alt={L(
-                "Carte des 20 Flèches de France au départ ou à l'arrivée de Paris",
-                'Map of the 20 Flèches de France starting from or finishing in Paris',
-              )}
-              width="1024"
-              height="858"
-            />
+      <div className="wrap intro-fleches">
+        <div>
+          <h1 className="titre-1">{L('Les Flèches de France', 'The Flèches de France')}</h1>
+          <blockquote>
+            {L(
+              "« Elles sortent du carquois de l'imagination, elles fusent à travers toute la France et piquent le sentiment de la découverte ! »",
+              '“They fly from the quiver of the imagination, shoot across the whole of France and spark the thrill of discovery!”',
+            )}
+          </blockquote>
+          <p>
+            {L(
+              `${fleches.length} parcours et ${fmt(fleches.reduce((s, f) => s + f.km, 0))} km en tout, proposés depuis 1954. Cliquez sur une Flèche pour voir ses délais, son tracé et sa feuille de route.`,
+              `${fleches.length} routes and ${fmt(fleches.reduce((s, f) => s + f.km, 0))} km in all, on offer since 1954. Click a Flèche for its time limits, route and route sheet.`,
+            )}
+          </p>
+          <div className="actions">
+            <a className="btn btn--primary" href="#/carte">{L('Ouvrir la carte', 'Open the map')}</a>
+            <a className="btn btn--secondary" href="#/annuaire">{L('Consulter le palmarès', 'Browse the records')}</a>
           </div>
         </div>
-
-        {/* invitation à défiler dans le vide sous le hero */}
-        <button
-          type="button"
-          className="hero-scroll"
-          onClick={descendre}
-          ref={cue}
-          aria-label={L('Faire défiler vers la suite de la page', 'Scroll to the rest of the page')}
-        >
-          <span className="hero-scroll__mouse" aria-hidden="true">
-            <i />
-          </span>
-          <span className="hero-scroll__txt">{L('Défilez pour découvrir', 'Scroll to explore')}</span>
-          <span className="hero-scroll__chev" aria-hidden="true">
-            <Icon name="chevron-down" size={18} strokeWidth={2.5} />
-            <Icon name="chevron-down" size={18} strokeWidth={2.5} />
-          </span>
-        </button>
-      </section>
+        <CarteFleches fleches={fleches} lang={lang} />
+      </div>
 
       <div className="wrap page-cols">
         <div className="page-main">
-          <section className="section section--dense" aria-labelledby="h-encarts">
-            <div className="section-head">
-              <h2 id="h-encarts" className="t-h2">
-                {L('En bref', 'At a glance')}
-              </h2>
-            </div>
-            <div className="en-bref">
+          <section className="section section--dense bloc" aria-labelledby="h-encarts">
+            <h2 id="h-encarts" className="titre-2">{L('En bref', 'At a glance')}</h2>
+            <dl className="questions">
               {ENCARTS.map((e) => (
-                <div className="en-bref__item" key={e.q}>
-                  <span className="en-bref__ico" aria-hidden="true">
-                    <Icon name={e.i} size={17} />
-                  </span>
-                  <div>
-                    <h3>{L(e.q, e.qe)}</h3>
-                    <p>{L(e.r, e.re)}</p>
-                  </div>
+                <div key={e.q}>
+                  <dt>{L(e.q, e.qe)}</dt>
+                  <dd>{L(e.r, e.re)}</dd>
                 </div>
               ))}
-            </div>
+            </dl>
           </section>
 
           <section className="section section--dense" aria-labelledby="h-tableau">
             <div className="section-head">
-              <h2 id="h-tableau" className="t-h2">
-                {L('Les 20 Flèches', 'The 20 Flèches')}{' '}
-                <span className="muted">{L('référentiel officiel 2026', 'official 2026 reference')}</span>
+              <h2 id="h-tableau" className="titre-2">
+                {L('Distances et délais 2026', '2026 distances and time limits')}
               </h2>
             </div>
-            <p className="ref-astuce">
-              <Icon name="map" size={15} />{' '}
-              {L(
-                'Cliquez sur une flèche pour l’ouvrir sur la carte avec sa fiche détaillée.',
-                'Click a Flèche to open it on the map with its detailed profile.',
-              )}
-            </p>
             <div className="table-scroll">
               <table className="table-app table--20 table-app--mob table-app--mob-20">
                 <caption className="sr-only">
@@ -338,136 +229,78 @@ export default function Presentation({ lang, data }) {
             </div>
           </section>
 
-          <section className="section section--dense" aria-labelledby="h-tarifs">
-            <div className="section-head">
-              <h2 id="h-tarifs" className="t-h2">
-                {L('Les tarifs', 'Fees')}
-              </h2>
-            </div>
-            <div className="tarifs">
-              <div>
-                <ul className="rows">
-                  {TARIFS.map(([libelle, en, prix]) => (
-                    <li key={libelle}>
-                      <span className="rows__name">{L(libelle, en)}</span>
-                      <span className="rows__value">{Array.isArray(prix) ? L(...prix) : prix}</span>
-                    </li>
-                  ))}
-                </ul>
-                <p className="t-small muted tarif-note">
-                  {L(
-                    'Tarifs 2026 publiés par le club ; médaille facultative disponible auprès du secrétariat.',
-                    '2026 fees published by the club; an optional medal is available from the secretariat.',
-                  )}
-                </p>
-              </div>
-            </div>
-          </section>
-
-          <section className="section section--dense" aria-labelledby="h-defis">
-            <div className="section-head">
-              <h2 id="h-defis" className="t-h2">
-                {L('Les défis', 'The challenges')}
-              </h2>
-            </div>
-            <div className="defi-panel">
-              <ul className="defi-list">
-                {DEFS_CARDS.map((d) => (
-                  <li key={d.titre}>
-                    <span className="defi-list__ico" aria-hidden="true">
-                      <Icon name={d.i} size={17} />
-                    </span>
-                    <div>
-                      <b>{L(d.titre, d.titreEn)}</b>
-                      <p>{L(d.texte, d.texteEn)}</p>
-                    </div>
+          <section className="section section--dense bloc" aria-labelledby="h-tarifs">
+            <h2 id="h-tarifs" className="titre-2">{L('Les tarifs', 'Fees')}</h2>
+            <div>
+              <ul className="rows">
+                {TARIFS.map(([libelle, en, prix]) => (
+                  <li key={libelle}>
+                    <span className="rows__name">{L(libelle, en)}</span>
+                    <span className="rows__value">{Array.isArray(prix) ? L(...prix) : prix}</span>
                   </li>
                 ))}
               </ul>
-              <div className="defi-panel__cta">
-                <a
-                  className="btn btn--primary"
-                  href="#/defis"
-                  onClick={(e) => {
-                    e.preventDefault()
-                    window.location.hash = '#/defis'
-                  }}
-                >
-                  <Icon name="trophy" size={16} /> {L("Ouvrir l'explorateur des défis", 'Open the challenge explorer')}
+              <p className="note">
+                {L(
+                  'Tarifs 2026 publiés par le club. La médaille, facultative, se commande auprès du secrétariat.',
+                  '2026 fees published by the club. The optional medal is ordered from the secretariat.',
+                )}
+              </p>
+              <div className="actions">
+                <a className="btn btn--rouge" href={INSCRIPTION} target="_blank" rel="noreferrer">
+                  {L('S’inscrire à une Flèche', 'Sign up for a Flèche')}
                 </a>
-                <p className="t-small muted defi-figures">
-                  {L(
-                    `${fmt(meta.homologations)} flèches homologuées entre ${meta.annees[0]} et ${meta.annees[1]} dans la base · ${defis.express.length} Complètes express vérifiées · ${vierges} formules encore vierges.`,
-                    `${fmt(meta.homologations)} Flèches validated between ${meta.annees[0]} and ${meta.annees[1]} in the database · ${defis.express.length} verified Express Completes · ${vierges} formulas still unachieved.`,
-                  )}
-                </p>
               </div>
             </div>
           </section>
 
-          <section className="section section--dense" aria-labelledby="h-reglement">
-            <div className="section-head">
-              <h2 id="h-reglement" className="t-h2">
-                {L('Règlement & contacts', 'Rules & contacts')}
-              </h2>
+          <section className="section section--dense bloc" aria-labelledby="h-defis">
+            <h2 id="h-defis" className="titre-2">{L('Les défis', 'The challenges')}</h2>
+            <div>
+              <ul className="entrees">
+                {DEFS_CARDS.map((d) => (
+                  <li key={d.titre}>
+                    <a href={`#/defis/${d.vue}`}>{L(d.titre, d.titreEn)}</a>
+                    <p>{L(d.texte, d.texteEn)}</p>
+                  </li>
+                ))}
+              </ul>
+              <p className="note">
+                {L(
+                  `${defis.express.length} Complètes express ont été vérifiées à ce jour, et ${vierges} formules restent vierges.`,
+                  `${defis.express.length} Express Completes have been verified so far, and ${vierges} formulas are still unachieved.`,
+                )}
+              </p>
             </div>
-            <div className="split-pair">
-              <div className="encart encart--doc">
-                <h3>{L('Règlement des Flèches de France', 'Flèches de France rules')}</h3>
-                <p>
-                  {L(
-                    'Version du 23 décembre 2025 : délais, homologations, médailles et défis.',
-                    'Version of 23 December 2025: time limits, validation, medals and challenges (in French).',
-                  )}
-                </p>
-                <a
-                  className="btn btn--primary"
-                  href="./assets/Reglement-Fleches-de-France-20251223.pdf"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {L('Ouvrir le règlement (PDF)', 'Open the rules (PDF)')}
-                </a>
-              </div>
-              <div className="encart">
-                <h3>Contact</h3>
-                <p>
-                  {L(
-                    'Une question sur une homologation, une formule ou une commande de médaille ?',
-                    'A question about a validation, a formula or a medal order?',
-                  )}
-                </p>
-                <a className="link" href="mailto:fleches-et-relais-de-france@audax-club-parisien.com">
-                  fleches-et-relais-de-france@audax-club-parisien.com
-                </a>
-                <p className="t-small muted">
-                  {L('Inscriptions uniquement en ligne sur', 'Registration online only at')}{' '}
-                  <a
-                    className="link"
-                    href="https://myaccount.audax-club-parisien.com"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    myaccount.audax-club-parisien.com
-                  </a>
-                  .
-                </p>
-              </div>
+          </section>
+
+          <section className="section section--dense bloc" aria-labelledby="h-reglement">
+            <h2 id="h-reglement" className="titre-2">{L('Règlement et contact', 'Rules and contact')}</h2>
+            <div className="contenu">
+              <p>
+                {L(
+                  'Le règlement du 23 décembre 2025 fixe les délais, les homologations, les médailles et les défis.',
+                  'The rules of 23 December 2025 cover time limits, validation, medals and challenges. They are in French.',
+                )}
+              </p>
+              <ul className="docs">
+                <li>
+                  <a href="./assets/Reglement-Fleches-de-France-20251223.pdf" target="_blank" rel="noreferrer">{L('Règlement des Flèches de France', 'Flèches de France rules')}</a>
+                  <small>PDF</small>
+                </li>
+                <li>
+                  <a href="./assets/Calculateur-fleches-v2.3.xlsx" download>{L('Calculateur de délais', 'Time limit calculator')}</a>
+                  <small>Excel</small>
+                </li>
+              </ul>
+              <p>
+                {L('Une question sur une homologation, une formule ou une médaille ? Écrivez à', 'A question about a validation, a formula or a medal? Write to')}{' '}
+                <a href="mailto:fleches-et-relais-de-france@audax-club-parisien.com">fleches-et-relais-de-france@audax-club-parisien.com</a>.
+              </p>
             </div>
           </section>
         </div>
       </div>
-
-      {/* bouton d'inscription fixé en bas à gauche de l'écran */}
-      <a
-        className="btn btn--primary cta-float"
-        href="https://myaccount.audax-club-parisien.com"
-        target="_blank"
-        rel="noreferrer"
-      >
-        {L("S'inscrire aux Flèches", 'Sign up for the Flèches')} <span aria-hidden="true">↗</span>
-      </a>
-
     </>
   )
 }

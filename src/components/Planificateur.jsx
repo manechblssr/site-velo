@@ -160,7 +160,7 @@ export default function Planificateur({ fleches, initialId, onClose }) {
             <Icon name="calculator" size={22} />
           </span>
           <div>
-            <p className="pl-kicker">{L('Sans classeur · calcul instantané', 'No spreadsheet · instant calculation')}</p>
+            <p className="pl-kicker">{L('Heures de passage à chaque contrôle', 'Times at each checkpoint')}</p>
             <h2 id="planif-titre" className="pl-title">
               {L('Planifiez votre Flèche', 'Plan your Flèche')}
             </h2>
@@ -186,7 +186,7 @@ export default function Planificateur({ fleches, initialId, onClose }) {
                 <select id="planif-fleche" value={flecheId} onChange={(e) => setFlecheId(e.target.value)}>
                   {fleches.map((f) => (
                     <option key={f.id} value={f.id}>
-                      {f.nom} — {fmt(f.km)} km · {fmt(f.dplus)} m D+
+                      {f.nom}, {fmt(f.km)} km, {fmt(f.dplus)} m D+
                     </option>
                   ))}
                 </select>
@@ -240,8 +240,8 @@ export default function Planificateur({ fleches, initialId, onClose }) {
                   <p className="pl-hero__v">{F_DATE.format(plan.fin)}</p>
                   <p className="pl-hero__sub">
                     {L(
-                      `Départ ${F_DATE.format(plan.debut)} · délai ${nomF} ${fleche.delais[formule]}`,
-                      `Start ${F_DATE.format(plan.debut)} · ${nomF} limit ${fleche.delais[formule]}`,
+                      `Départ ${F_DATE.format(plan.debut)}, délai ${nomF} ${fleche.delais[formule]}`,
+                      `Start ${F_DATE.format(plan.debut)}, ${nomF} limit ${fleche.delais[formule]}`,
                     )}
                   </p>
                 </div>
@@ -329,7 +329,7 @@ export default function Planificateur({ fleches, initialId, onClose }) {
                   <Icon name="flag" size={15} />
                   <span>{L('Départ décalé', 'Alternative start')}</span>
                   <b>
-                    {fleche.depart.commune} · {fmt(fleche.depart.km)} km
+                    {fleche.depart.commune}, {fmt(fleche.depart.km)} km
                   </b>
                 </li>
                 <li>

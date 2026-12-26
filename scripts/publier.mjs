@@ -4,6 +4,9 @@
      node scripts/publier.mjs                     base privée + public/data/
      node scripts/publier.mjs --renouveler KR-482 donne un nouveau code (à faire
                                                   si quelqu'un retire son accord)
+     node scripts/publier.mjs --base prive/fleches-sauvegarde-2026-12-26.json
+                                                  part d'une sauvegarde du panneau
+                                                  au lieu du classeur
 
    Entrée  : prive/donnees/*.json (scripts/build_data.py)
    Sorties : prive/codes.json     code attribué à chaque personne, stable d'une
@@ -16,7 +19,7 @@
    d'accord prenne effet tout de suite.
 */
 import { randomInt, createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { FORMAT_BASE, MOTIF_CODE, construirePublication, verifierPublication } from './publication.mjs'
@@ -40,8 +43,27 @@ export function nouveauCode(pris) {
   }
 }
 
+/** Écrit public/data/palmares.json, après un dernier contrôle d'anonymat. */
+function publier(base, fleches) {
+  /* km de référence du journal (onglet Parcours) : ceux des palmarès, qui
+     diffèrent du km 2026 des nouveaux parcours */
+  const pub = construirePublication(base, fleches.map((f) => ({ id: f.id, km: f.hist.km })))
+  const erreurs = verifierPublication(pub, base)
+  if (erreurs.length) throw new Error(`Publication refusée :\n${[...new Set(erreurs)].join('\n')}`)
+  mkdirSync(PUBLIC, { recursive: true })
+  writeFileSync(join(PUBLIC, 'palmares.json'), JSON.stringify(pub))
+  const ko = Math.round(JSON.stringify(pub).length / 1024)
+  console.log(`Publié      : palmares.json ${ko} Ko, ${pub.flechards.length} fléchards, tous anonymes, ${pub.clubs.filter((c) => c.nb == null).length} clubs sous le seuil de ${pub.seuil}`)
+}
+
 function main() {
   const src = (f) => lire(join(PRIVE, 'donnees', `${f}.json`))
+  const b = process.argv.indexOf('--base')
+  if (b > 0) {
+    const base = lire(process.argv[b + 1])
+    if (base.format !== FORMAT_BASE) throw new Error('Ce fichier n’est pas une sauvegarde du panneau')
+    return publier(base, lire(join(PUBLIC, 'fleches.json')).fleches)
+  }
   const { meta, rows: participants } = src('participants')
   const { rows: homologations } = src('homologations')
   const { fleches } = src('fleches')
@@ -85,26 +107,14 @@ function main() {
   if (perdues) throw new Error(`${perdues} homologations sans Flèche reconnue`)
   if (!flechards.every((p) => MOTIF_CODE.test(p.code))) throw new Error('code hors format')
 
-  /* km de référence du journal (onglet Parcours) : ceux des palmarès, qui
-     diffèrent du km 2026 des nouveaux parcours */
-  const refs = fleches.map((f) => ({ id: f.id, km: f.hist.km }))
-  const pub = construirePublication(base, refs)
-  const erreurs = verifierPublication(pub, base)
-  if (erreurs.length) throw new Error(`Publication refusée :\n${[...new Set(erreurs)].join('\n')}`)
-
   writeFileSync(fCodes, JSON.stringify(codes))
   writeFileSync(join(PRIVE, 'base-fleches.json'), JSON.stringify(base))
   mkdirSync(PUBLIC, { recursive: true })
-  for (const f of readdirSync(PUBLIC)) {
-    if (['participants.json', 'homologations.json', 'defis.json', 'stats.json', 'clubs.json', 'departements.json', 'index.json'].includes(f)) rmSync(join(PUBLIC, f))
-  }
-  writeFileSync(join(PUBLIC, 'palmares.json'), JSON.stringify(pub))
   writeFileSync(join(PUBLIC, 'fleches.json'), JSON.stringify({
     fleches: fleches.map(({ stats: _s, palmares: _p, ...f }) => f),
   }))
-  const ko = (n) => `${Math.round(JSON.stringify(n).length / 1024)} Ko`
   console.log(`Base privée : ${base.flechards.length} fléchards, ${base.homologations.length} homologations (prive/base-fleches.json)`)
-  console.log(`Publié      : palmares.json ${ko(pub)}, tous anonymes, ${pub.clubs.filter((c) => c.nb == null).length} clubs sous le seuil de ${pub.seuil}`)
+  publier(base, fleches)
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main()

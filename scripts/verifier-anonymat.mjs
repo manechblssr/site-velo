@@ -13,10 +13,10 @@ import { fileURLToPath } from 'node:url'
 const RACINE = join(dirname(fileURLToPath(import.meta.url)), '..')
 const CIBLES = process.argv.slice(2).length ? process.argv.slice(2) : ['dist']
 const TEXTE = new Set(['.json', '.js', '.html', '.css', '.txt', '.svg', '.xml', '.geojson', '.md'])
-/* Bénévoles cités à titre officiel par le club (contacts, historique). */
-const ADMIS = existsSync(join(RACINE, 'scripts', 'noms-admis.json'))
-  ? JSON.parse(readFileSync(join(RACINE, 'scripts', 'noms-admis.json'), 'utf8'))
-  : []
+/* Dirigeants, responsables et auteurs cités sur les pages officielles du club.
+   La liste reste privée : elle dirait sinon lesquels ont roulé une Flèche. */
+const fAdmis = join(RACINE, 'prive', 'noms-admis.json')
+const ADMIS = existsSync(fAdmis) ? JSON.parse(readFileSync(fAdmis, 'utf8')) : []
 
 const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9@.]+/g, ' ')
 const fichiers = []

@@ -29,7 +29,9 @@ export async function loadAll() {
     lireJSON(new URL('fleches.json', BASE)),
     lireJSON(new URL('palmares.json', BASE)),
   ])
-  referentiel = ref.fleches
+  // le classeur du club écrit les villes sans accent ; les identifiants, eux, ne bougent pas
+  const ACCENTS = { MONTBELIARD: 'Montbéliard', BRIANCON: 'Briançon', 'MONT ST MICHEL': 'Mont-Saint-Michel' }
+  referentiel = ref.fleches.map((f) => ({ ...f, nom: ACCENTS[f.id] ?? f.nom }))
   return deplier(pub, referentiel)
 }
 
@@ -51,16 +53,21 @@ export async function chargerDirect() {
 /* La réponse vient d'un autre site : on n'affiche que ce qui a exactement la
    forme attendue. */
 const CODE = /^[A-HJ-NP-Z]{2}-[0-9]{3}$/
-const court = (v, n = 80) => v === undefined || (typeof v === 'string' && v.length <= n)
+const court = (v, n = 190) => v === undefined || (typeof v === 'string' && v.length <= n)
+const entier = (v) => Number.isInteger(v) && v >= 0
 function publicationValide(p) {
   if (p?.format !== FORMAT || !Array.isArray(p.fleches) || !Array.isArray(p.flechards) || !Array.isArray(p.clubs)) return false
   if (!p.flechards.length || p.fleches.length !== referentiel.length) return false
   if (!referentiel.every((f, i) => p.fleches[i] === f.id)) return false
+  if (!Array.isArray(p.express) || !p.express.every((x) => CODE.test(x.c) && entier(x.annee) && (x.jours === null || entier(x.jours)))) return false
+  if (!p.pionniers || !Object.values(p.pionniers).every((f) => Object.values(f ?? {}).every((x) => x === null || (CODE.test(x[0]) && entier(x[1]))))) return false
+  if (!p.clubs.every((c) => typeof c.nom === 'string' && court(c.nom) && court(c.code) && entier(c.membres) && (c.nb === undefined || (entier(c.nb) && entier(c.km) && Array.isArray(c.saisons))))) return false
   return p.flechards.every(
     (x) =>
       CODE.test(x.c) &&
+      (x.s === 'F' || x.s === 'H') &&
       Array.isArray(x.f) &&
-      x.f.every((r) => Number.isInteger(r[0]) && referentiel[r[1]] && 'OAB'.includes(r[2])) &&
+      x.f.every((r) => r[0] >= 1954 && r[0] <= 2100 && Number.isInteger(r[0]) && referentiel[r[1]] && ['O', 'A', 'B'].includes(r[2])) &&
       (!x.i || Object.values(x.i).every((v) => court(v))),
   )
 }
@@ -242,7 +249,9 @@ export function nomTranche(code, lang) {
 }
 
 function cell(v) {
-  const s = v === null || v === undefined ? '' : String(v)
+  const brut = v === null || v === undefined ? '' : String(v)
+  // un texte qui commence par = + - @ serait exécuté par le tableur
+  const s = typeof v === 'string' && /^[=+\-@\t\r]/.test(brut) ? `'${brut}` : brut
   return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 

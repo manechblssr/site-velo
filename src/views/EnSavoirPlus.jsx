@@ -1,4 +1,5 @@
 import { pick } from '../lib/i18n.js'
+import { DATES, SOURCES } from '../lib/histoire.js'
 
 /* Texte « En savoir plus » repris du site de l'Audax Club Parisien. */
 
@@ -80,27 +81,84 @@ const SUITE = [
   ],
 ]
 
+const NOMS_SOURCES = {
+  2008: ['Brochure 2008 du club', 'Club brochure, 2008'],
+  2009: ['Brochure 2009 du club', 'Club brochure, 2009'],
+  2013: ['Brochure 2013 du club', 'Club brochure, 2013'],
+  2024: ['Brochure 2024 du club', 'Club brochure, 2024'],
+  rusa: ['Randonneurs USA, 2007', 'Randonneurs USA, 2007'],
+  bodiguel: ['Souvenirs de J. Bodiguel', 'J. Bodiguel’s memoirs'],
+}
+
+const PARTIES = [
+  ['parcours', 'Les parcours', 'The routes'],
+  ['delais', 'Les trois délais', 'The three time limits'],
+  ['homologation', 'De l’inscription à l’homologation', 'From sign-up to validation'],
+  ['histoire', 'Histoire des Flèches', 'History of the Flèches'],
+]
+
 export default function EnSavoirPlus({ lang }) {
   const L = pick(lang)
+  const vers = (e, id) => {
+    e.preventDefault()
+    document.getElementById(id)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  }
+  const titre = (i) => <h2 id={PARTIES[i][0]}>{L(PARTIES[i][1], PARTIES[i][2])}</h2>
+  const paras = (liste) => liste.map(([fr, en]) => <p key={fr}>{L(fr, en)}</p>)
   return (
-    <section className="section section--page" aria-labelledby="h-savoir">
-      <div className="wrap">
-        <div className="section-head">
-          <h1 id="h-savoir" className="t-h2">
-            {L('En savoir plus', 'Learn more')}
-          </h1>
-        </div>
-        <div className="prose savoir">
-          {[...PARAGRAPHES, ...FORMULES, ...DELAIS.map(([, , fr, en]) => [fr, en]), ...SUITE].map(([fr, en]) => (
-            <p key={fr}>{L(fr, en)}</p>
+    <div className="wrap page">
+      <nav className="sommaire" aria-label={L('Dans cette page', 'On this page')}>
+        <h2>{L('Dans cette page', 'On this page')}</h2>
+        <ul>
+          {PARTIES.map(([id, fr, en]) => (
+            <li key={id}><a href={`#${id}`} onClick={(e) => vers(e, id)}>{L(fr, en)}</a></li>
           ))}
-          <p className="savoir__fin">
+        </ul>
+      </nav>
+      <article className="page__corps">
+        <h1>{L('En savoir plus', 'Learn more')}</h1>
+        <div className="contenu">
+          {titre(0)}
+          {paras(PARAGRAPHES)}
+          {titre(1)}
+          {paras(FORMULES)}
+          <dl className="delais">
+            {DELAIS.map(([nom, name, fr, en], i) => (
+              <div key={nom} className={`delais__${'OAB'[i]}`}>
+                <dt>{L(nom, name)}</dt>
+                <dd>{L(fr, en)}</dd>
+              </div>
+            ))}
+          </dl>
+          {titre(2)}
+          {paras(SUITE)}
+          <p>
             <a href="./assets/Reglement-Fleches-de-France-20251223.pdf" target="_blank" rel="noreferrer">
               {L('Avant de vous inscrire, lisez attentivement le règlement !', 'Before registering, read the rules carefully!')}
             </a>
           </p>
+          {titre(3)}
         </div>
-      </div>
-    </section>
+        <ol className="dates">
+          {DATES.map(([an, fr, en, sources]) => (
+            <li key={an}>
+              <h3>{L(an, an.replace('20 février', '20 February').replace('Juillet', 'July').replace(' et ', ' and '))}</h3>
+              <div>
+                <p>{L(fr, en)}</p>
+                <p className="dates__sources">
+                  {sources.map((c, i) => (
+                    <span key={c}>
+                      {i > 0 && ', '}
+                      <a href={SOURCES[c]} target="_blank" rel="noreferrer">{L(...NOMS_SOURCES[c])}</a>
+                    </span>
+                  ))}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <p className="page__source"><a href="#/evolution">{L('Voir le nombre de Flèches par an depuis 1975', 'See the number of Flèches per year since 1975')}</a></p>
+      </article>
+    </div>
   )
 }

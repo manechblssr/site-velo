@@ -1,0 +1,323 @@
+{
+ "pages": {
+  "notre-club/presentation": {
+   "fr": {
+    "titre": "Présentation",
+    "maj": "2025-01-13"
+   },
+   "en": {
+    "titre": "About the club",
+    "maj": "2022-12-10"
+   }
+  },
+  "notre-club/historique": {
+   "fr": {
+    "titre": "Historique",
+    "maj": "2024-07-06"
+   },
+   "en": {
+    "titre": "History",
+    "maj": "2021-04-18"
+   }
+  },
+  "notre-club/mai-1921": {
+   "fr": {
+    "titre": "Mai 1921, l’origine des brevets",
+    "maj": "2024-07-06"
+   }
+  },
+  "notre-club/brm-200-du-centenaire": {
+   "fr": {
+    "titre": "BRM 200 du centenaire",
+    "maj": "2024-08-11"
+   }
+  },
+  "notre-club/brm-300-du-centenaire": {
+   "fr": {
+    "titre": "BRM 300 du centenaire",
+    "maj": "2024-07-06"
+   }
+  },
+  "notre-club/structure": {
+   "fr": {
+    "titre": "Statuts et règlement intérieur",
+    "maj": "2025-01-18"
+   },
+   "en": {
+    "titre": "Statutes and by-laws",
+    "maj": "2025-01-15"
+   }
+  },
+  "notre-club/adhesion": {
+   "fr": {
+    "titre": "Adhésion",
+    "maj": "2026-12-10"
+   },
+   "en": {
+    "titre": "Join us",
+    "maj": "2022-10-13"
+   }
+  },
+  "notre-club/sorties-initiation": {
+   "fr": {
+    "titre": "Sorties d’initiation",
+    "maj": "2025-01-13"
+   },
+   "en": {
+    "titre": "Introductory rides",
+    "maj": "2022-01-24"
+   }
+  },
+  "notre-club/tenues": {
+   "fr": {
+    "titre": "Tenues",
+    "maj": "2026-02-03"
+   },
+   "en": {
+    "titre": "Club kit",
+    "maj": "2022-01-14"
+   }
+  },
+  "notre-club/recettes": {
+   "fr": {
+    "titre": "Recettes des ravitos",
+    "maj": "2024-09-01"
+   }
+  },
+  "organisations/brm-monde": {
+   "fr": {
+    "titre": "Brevets des Randonneurs Mondiaux",
+    "maj": "2026-12-22"
+   },
+   "en": {
+    "titre": "Brevets de Randonneurs Mondiaux",
+    "maj": "2026-12-22"
+   }
+  },
+  "organisations/brm-acp": {
+   "fr": {
+    "titre": "Les BRM de l’ACP",
+    "maj": "2026-10-30"
+   }
+  },
+  "organisations/relais-de-france": {
+   "fr": {
+    "titre": "Relais de France",
+    "maj": "2026-02-20"
+   },
+   "en": {
+    "titre": "Relais de France",
+    "maj": "2022-03-31"
+   }
+  },
+  "organisations/tour-de-corse": {
+   "fr": {
+    "titre": "Tour de Corse",
+    "maj": "2024-07-06"
+   },
+   "en": {
+    "titre": "Tour de Corse",
+    "maj": "2022-10-31"
+   }
+  },
+  "organisations/gravel-tourmagne": {
+   "fr": {
+    "titre": "Brevet Gravel du Tourmagne",
+    "maj": "2026-01-27"
+   }
+  },
+  "organisations/fleche-velocio": {
+   "fr": {
+    "titre": "Flèche Vélocio",
+    "maj": "2026-04-26"
+   },
+   "en": {
+    "titre": "Flèche Vélocio",
+    "maj": "2022-03-02"
+   }
+  },
+  "organisations/flechette-velocio": {
+   "fr": {
+    "titre": "Fléchette Vélocio",
+    "maj": "2024-07-06"
+   }
+  },
+  "organisations/traces-velocio": {
+   "fr": {
+    "titre": "Traces Vélocio",
+    "maj": "2026-03-21"
+   },
+   "en": {
+    "titre": "Traces Vélocio",
+    "maj": "2022-12-10"
+   }
+  },
+  "organisations/fleches-nationales": {
+   "fr": {
+    "titre": "Flèches Nationales",
+    "maj": "2026-12-18"
+   },
+   "en": {
+    "titre": "Flèches Nationales",
+    "maj": "2026-12-18"
+   }
+  },
+  "organisations/traces-nationales": {
+   "fr": {
+    "titre": "Traces Nationales",
+    "maj": "2026-12-09"
+   },
+   "en": {
+    "titre": "Traces Nationales",
+    "maj": "2026-12-09"
+   }
+  },
+  "organisations/randonneur-5000": {
+   "fr": {
+    "titre": "Randonneur 5000",
+    "maj": "2026-12-08"
+   },
+   "en": {
+    "titre": "Randonneur 5000",
+    "maj": "2026-12-08"
+   }
+  },
+  "organisations/randonneur-10000": {
+   "fr": {
+    "titre": "Randonneur 10000",
+    "maj": "2026-12-22"
+   },
+   "en": {
+    "titre": "Randonneur 10000",
+    "maj": "2026-12-08"
+   }
+  },
+  "organisations/resultats": {
+   "fr": {
+    "titre": "Résultats de nos organisations",
+    "maj": "2026-07-18"
+   }
+  },
+  "organisations/abandonnees": {
+   "fr": {
+    "titre": "Organisations abandonnées",
+    "maj": "2024-07-06"
+   },
+   "en": {
+    "titre": "Former events",
+    "maj": "2023-09-22"
+   }
+  },
+  "organisations/super-randonnees": {
+   "fr": {
+    "titre": "Super Randonnées, l’histoire",
+    "maj": "2024-07-06"
+   },
+   "en": {
+    "titre": "Super Randonnées, the story",
+    "maj": "2022-09-15"
+   }
+  },
+  "paris-brest-paris/presentation": {
+   "fr": {
+    "titre": "Présentation",
+    "maj": "2024-07-06"
+   },
+   "en": {
+    "titre": "About PBP",
+    "maj": "2024-01-09"
+   }
+  },
+  "paris-brest-paris/palmares": {
+   "fr": {
+    "titre": "Palmarès depuis 1891",
+    "maj": "2026-11-19"
+   },
+   "en": {
+    "titre": "Results since 1891",
+    "maj": "2025-12-12"
+   }
+  },
+  "paris-brest-paris/charles-terront": {
+   "fr": {
+    "titre": "Charles Terront, 1891",
+    "maj": "2024-07-06"
+   }
+  },
+  "partenaires": {
+   "fr": {
+    "titre": "Partenaires",
+    "maj": "2024-11-24"
+   },
+   "en": {
+    "titre": "Partners",
+    "maj": "2024-11-24"
+   }
+  }
+ },
+ "adresses": {
+  "/": "#/accueil",
+  "/en/welcomepage": "#/accueil",
+  "/notre-club": "#/notre-club",
+  "/en/our-club": "#/notre-club",
+  "/organisation": "#/organisations",
+  "/nos-organisations": "#/organisations",
+  "/en/our-organizations": "#/organisations",
+  "/organisation/fleches-de-france": "#/presentation",
+  "/en/our-organizations/fleches-de-france-en": "#/presentation",
+  "/les-fleches-de-france": "#/presentation",
+  "/organisation/paris-brest-paris-randonneur": "#/paris-brest-paris",
+  "/actualites": "#/actualites",
+  "/en/news": "#/actualites",
+  "/calendrier": "#/calendrier",
+  "/notre-club/presentation": "#/notre-club/presentation",
+  "/en/our-club/presentation-en": "#/notre-club/presentation",
+  "/notre-club/historique": "#/notre-club/historique",
+  "/en/our-club/history": "#/notre-club/historique",
+  "/notre-club/historique/mai-1921-le-mois-a-lorigine-des-brevets-randonneurs": "#/notre-club/mai-1921",
+  "/notre-club/historique/brm-200-du-centenaire": "#/notre-club/brm-200-du-centenaire",
+  "/notre-club/historique/brm-200-du-centenaire-copy": "#/notre-club/brm-300-du-centenaire",
+  "/notre-club/structure": "#/notre-club/structure",
+  "/en/our-club/structure-en": "#/notre-club/structure",
+  "/notre-club/adhesion": "#/notre-club/adhesion",
+  "/en/our-club/adhesion-en": "#/notre-club/adhesion",
+  "/notre-club/sorties-initiation": "#/notre-club/sorties-initiation",
+  "/en/our-club/club-rides": "#/notre-club/sorties-initiation",
+  "/notre-club/bonneterie-acp": "#/notre-club/tenues",
+  "/en/our-club/bonneterie-acp-en": "#/notre-club/tenues",
+  "/notre-club/recettes": "#/notre-club/recettes",
+  "/organisation/brm-monde": "#/organisations/brm-monde",
+  "/en/our-organizations/brm-world": "#/organisations/brm-monde",
+  "/les-brm-de-laudax-club-parisien": "#/organisations/brm-acp",
+  "/organisation/relais-de-france": "#/organisations/relais-de-france",
+  "/en/our-organizations/relais-de-france-en": "#/organisations/relais-de-france",
+  "/organisation/tour-de-corse": "#/organisations/tour-de-corse",
+  "/en/our-organizations/tour-de-corse-en": "#/organisations/tour-de-corse",
+  "/brevet-gravel-du-tourmagne": "#/organisations/gravel-tourmagne",
+  "/organisation/fleche-velocio": "#/organisations/fleche-velocio",
+  "/en/our-organizations/fleche-velocio-en": "#/organisations/fleche-velocio",
+  "/organisation/flechette-velocio": "#/organisations/flechette-velocio",
+  "/organisation/trace-velocio": "#/organisations/traces-velocio",
+  "/en/our-organizations/trace-velocio-en": "#/organisations/traces-velocio",
+  "/organisation/fleches-nationales": "#/organisations/fleches-nationales",
+  "/en/our-organizations/fleches-nationales": "#/organisations/fleches-nationales",
+  "/organisation/traces-nationales": "#/organisations/traces-nationales",
+  "/en/our-organizations/traces-nationales-en": "#/organisations/traces-nationales",
+  "/organisation/randonneur-5000": "#/organisations/randonneur-5000",
+  "/en/our-organizations/randonneur-5000-en": "#/organisations/randonneur-5000",
+  "/organisation/randonneur-10000": "#/organisations/randonneur-10000",
+  "/en/our-organizations/randonneur-10000-en": "#/organisations/randonneur-10000",
+  "/resultats-de-nos-organisations": "#/organisations/resultats",
+  "/organisation/organisations-abandonnees": "#/organisations/abandonnees",
+  "/en/our-organizations/former-organizations": "#/organisations/abandonnees",
+  "/organisation/super-randonnees": "#/organisations/super-randonnees",
+  "/en/our-organizations/super-randonnees-en": "#/organisations/super-randonnees",
+  "/paris-brest-paris": "#/paris-brest-paris/presentation",
+  "/en/paris-brest-paris-en": "#/paris-brest-paris/presentation",
+  "/palmares-du-paris-brest-paris": "#/paris-brest-paris/palmares",
+  "/en/paris-brest-paris-palmares": "#/paris-brest-paris/palmares",
+  "/charles-terront": "#/paris-brest-paris/charles-terront",
+  "/partenaires": "#/partenaires",
+  "/en/partners": "#/partenaires"
+ }
+}

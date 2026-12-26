@@ -41,12 +41,18 @@ export function useData() {
   return ctx
 }
 
-const ROUTES = ['presentation', 'carte', 'annuaire', 'defis', 'savoir', 'clubs', 'evolution']
+/* Les vues des Flèches de France gardent leurs adresses d'origine. */
+export const VUES_FLECHES = ['presentation', 'carte', 'annuaire', 'defis', 'savoir', 'clubs', 'evolution']
+const ROUTES = [
+  'accueil', 'notre-club', 'organisations', 'paris-brest-paris', 'partenaires', 'calendrier', 'actualites', 'confidentialite',
+  ...VUES_FLECHES,
+]
 
 function parseHash() {
   const raw = window.location.hash.replace(/^#\/?/, '')
   const [view, ...rest] = raw.split('/')
-  return { view: ROUTES.includes(view) ? view : 'presentation', param: rest.join('/') || '' }
+  if (!view) return { view: 'accueil', param: '' }
+  return { view: ROUTES.includes(view) ? view : 'introuvable', param: rest.join('/') || '' }
 }
 
 export function useRoute() {

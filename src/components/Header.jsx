@@ -1,199 +1,191 @@
 import { useEffect, useRef, useState } from 'react'
-import { useRoute } from '../lib/store.jsx'
+import { useRoute, VUES_FLECHES } from '../lib/store.jsx'
 import { makeT, LANGS } from '../lib/i18n.js'
 import Icon from './Icon.jsx'
+import Recherche from './Recherche.jsx'
 import { VUES_PALMARES } from './PalmaresNav.jsx'
 
-/** Lien externe vers la page d'origine du club (contenu du site hôte). */
-const LIENS_ACP = [
-  ['https://www.audax-club-parisien.com/notre-club/', 'nav.club'],
-  ['https://www.audax-club-parisien.com/nos-organisations/', 'nav.orgas'],
-  ['https://www.audax-club-parisien.com/organisation/paris-brest-paris-randonneur/', 'nav.pbrp'],
-  ['https://www.audax-club-parisien.com/calendrier/', 'nav.calendrier'],
-  ['https://www.audax-club-parisien.com/actualites/', 'nav.actualites'],
-  ['https://www.audax-club-parisien.com/partenaires/', 'nav.partenaires'],
+/* Le menu du club, dans l'ordre de son site. */
+export const MENU = [
+  ['notre-club', 'nav.club'],
+  ['organisations', 'nav.orgas'],
+  ['presentation', 'nav.fleches'],
+  ['paris-brest-paris', 'nav.pbp'],
+  ['calendrier', 'nav.calendrier'],
+  ['actualites', 'nav.actualites'],
+  ['partenaires', 'nav.partenaires'],
 ]
 
-const VUES = [
-  ['presentation', 'nav.presentation', 'book-open'],
-  ['carte', 'nav.carte', 'map'],
-  ['annuaire', 'nav.palmares', 'users'],
-  ['defis', 'nav.defis', 'trophy'],
-  ['savoir', 'nav.savoir', 'info'],
+export const VUES = [
+  ['presentation', 'nav.presentation'],
+  ['carte', 'nav.carte'],
+  ['annuaire', 'nav.palmares'],
+  ['defis', 'nav.defis'],
+  ['savoir', 'nav.savoir'],
 ]
+export const INSCRIPTION = 'https://myaccount.audax-club-parisien.com'
 
+const dansMenu = (vue, courante) => vue === courante || (vue === 'presentation' && VUES_FLECHES.includes(courante))
 /* l'onglet « Palmarès » couvre l'annuaire, les clubs et l'évolution annuelle */
-const estActif = (vue, courante) =>
-  vue === courante || (vue === 'annuaire' && VUES_PALMARES.includes(courante))
+const dansFleches = (vue, courante) => vue === courante || (vue === 'annuaire' && VUES_PALMARES.includes(courante))
+
+function Langues({ lang, setLang }) {
+  return (
+    <div className="langues" role="group" aria-label={lang === 'en' ? 'Language' : 'Langue'}>
+      {LANGS.map((l) => (
+        <button key={l.code} type="button" lang={l.code} aria-pressed={lang === l.code} aria-label={l.nom} onClick={() => setLang(l.code)}>
+          {l.code.toUpperCase()}
+        </button>
+      ))}
+    </div>
+  )
+}
 
 export default function Header({ lang, setLang, onSearch }) {
-  const [route, go] = useRoute()
+  const [route] = useRoute()
   const t = makeT(lang)
-  const [open, setOpen] = useState(false)
-  const sheetRef = useRef(null)
-  const toggleRef = useRef(null)
+  const [ouvert, setOuvert] = useState(false)
+  const [cherche, setCherche] = useState(false)
+  const menuRef = useRef(null)
+  const boutonRef = useRef(null)
+  const fleches = VUES_FLECHES.includes(route.view)
 
-  // Escape referme le panneau, le focus revient sur son bouton
+  useEffect(() => setOuvert(false), [route.view, route.param])
+
+  /* L'accueil s'ouvre sur le logo en grand : celui de l'en-tête attend qu'il
+     soit sorti de l'écran. */
+  const [grandLogo, setGrandLogo] = useState(route.view === 'accueil')
   useEffect(() => {
-    if (!open) return
-    const onKey = (e) => {
+    const heros = route.view === 'accueil' ? document.querySelector('.heros') : null
+    setGrandLogo(Boolean(heros))
+    if (!heros) return
+    const vue = new IntersectionObserver(([e]) => setGrandLogo(e.isIntersecting), { rootMargin: '-76px 0px 0px' })
+    vue.observe(heros)
+    return () => vue.disconnect()
+  }, [route.view])
+
+  // Échap referme le menu, le focus revient sur son bouton
+  useEffect(() => {
+    if (!ouvert) return
+    const surTouche = (e) => {
       if (e.key === 'Escape') {
-        setOpen(false)
-        toggleRef.current?.focus()
+        setOuvert(false)
+        boutonRef.current?.focus()
       }
     }
-    document.addEventListener('keydown', onKey)
-    sheetRef.current?.querySelector('a')?.focus()
-    return () => document.removeEventListener('keydown', onKey)
-  }, [open])
+    document.addEventListener('keydown', surTouche)
+    menuRef.current?.querySelector('a')?.focus()
+    return () => document.removeEventListener('keydown', surTouche)
+  }, [ouvert])
 
-  useEffect(() => setOpen(false), [route.view])
-
-  const submit = (e) => {
-    e.preventDefault()
-    const q = new FormData(e.currentTarget).get('q')
-    onSearch(String(q ?? '').trim())
-  }
+  // « / » ouvre la recherche, sauf pendant une saisie
+  useEffect(() => {
+    const surTouche = (e) => {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.target.closest?.('input, textarea, select, [contenteditable]')) return
+      e.preventDefault()
+      setCherche(true)
+    }
+    document.addEventListener('keydown', surTouche)
+    return () => document.removeEventListener('keydown', surTouche)
+  }, [])
 
   return (
-    <header className="nav" style={{ '--nav': 'var(--nav-h)' }}>
-      {/* une seule barre : liaison d'évitement, rangée hôte, rangée rubrique */}
-      <div className="acp-bar">
-        <a
-          className="skip-link"
-          href="#top"
-          onClick={(e) => {
-            // on ne touche pas au hash : il porte la route (#/vue)
-            e.preventDefault()
-            const cible = document.getElementById('top')
-            cible?.focus?.()
-            cible?.scrollIntoView({ block: 'start' })
-          }}
-        >
-          {t('nav.skip')}
-        </a>
+    <>
+      <a
+        className="evitement"
+        href="#top"
+        onClick={(e) => {
+          // on ne touche pas au hash : il porte la route (#/vue)
+          e.preventDefault()
+          const cible = document.getElementById('top')
+          cible?.focus?.()
+          cible?.scrollIntoView({ block: 'start' })
+        }}
+      >
+        {t('nav.skip')}
+      </a>
 
-        {/* rangée hôte : menu principal du site Audax Club Parisien */}
-        <div className="acp-bar__top">
-          <div className="wrap acp-bar__in">
-          <nav aria-label={lang === 'en' ? 'Audax Club Parisien main menu' : 'Menu principal Audax Club Parisien'} className="acp-bar__links">
-            {LIENS_ACP.map(([href, key]) => (
-              <a key={key} href={href} target="_blank" rel="noreferrer">
-                {t(key)}
+      <header className={`entete${grandLogo ? ' entete--grand-logo' : ''}`}>
+        <div className="wrap entete__in">
+          <a className="entete__logo" href="#/accueil" tabIndex={grandLogo ? -1 : undefined} aria-hidden={grandLogo || undefined} aria-label={lang === 'en' ? 'Audax Club Parisien, home' : 'Audax Club Parisien, accueil'}>
+            <img src="./assets/logo-acp-2022.webp" alt="" width="99" height="56" />
+          </a>
+
+          <nav className="entete__menu" aria-label={lang === 'en' ? 'Main menu' : 'Menu principal'}>
+            {MENU.map(([vue, cle]) => (
+              <a key={vue} href={`#/${vue}`} aria-current={dansMenu(vue, route.view) ? (vue === route.view && !route.param ? 'page' : 'true') : undefined}>
+                {t(cle)}
               </a>
             ))}
           </nav>
-          <label className="lang">
-            <span className="sr-only">{lang === 'en' ? 'Language' : 'Langue'}</span>
-            <select value={lang} onChange={(e) => setLang(e.target.value)}>
-              {LANGS.map((l) => (
-                <option key={l.code} value={l.code}>
-                  {l.nom}
-                </option>
-              ))}
-            </select>
-          </label>
+
+          <div className="entete__outils">
+            <button type="button" className="entete__cherche" onClick={() => setCherche(true)}>
+              <Icon name="search" size={18} />
+              <span>{t('nav.search')}</span>
+            </button>
+            <Langues lang={lang} setLang={setLang} />
+            <button
+              ref={boutonRef}
+              type="button"
+              className="entete__burger"
+              aria-expanded={ouvert}
+              aria-controls="menu-mobile"
+              onClick={() => setOuvert((v) => !v)}
+            >
+              {ouvert ? t('nav.close') : t('nav.menu')}
+            </button>
           </div>
         </div>
 
-        {/* rangée rubrique : logo, vues locales, recherche */}
-        <div className="wrap acp-main">
-        <a
-          className="acp-logo"
-          href="#/presentation"
-          onClick={(e) => {
-            e.preventDefault()
-            go('presentation')
-          }}
-        >
-          <img src="./assets/logo-acp.png" alt="" width="66" height="37" />
-          <span className="acp-logo__txt">
-            <b>Flèches de France</b>
-            <i>Audax Club Parisien</i>
-          </span>
-        </a>
-
-        <nav aria-label={lang === 'en' ? 'Flèches de France sections' : 'Sections des Flèches de France'} className="acp-tabs">
-          {VUES.map(([view, key, ico]) => (
-            <a
-              key={view}
-              href={`#/${view}`}
-              aria-current={estActif(view, route.view) ? 'page' : undefined}
-              onClick={(e) => {
-                e.preventDefault()
-                go(view)
-              }}
-            >
-              <Icon name={ico} size={15} className="acp-tabs__ico" />
-              {t(key)}
-            </a>
-          ))}
-        </nav>
-
-        <form className="acp-search" role="search" onSubmit={submit}>
-          <label className="sr-only" htmlFor="q-header">
-            {t('nav.search')}
-          </label>
-          <Icon name="search" size={16} className="acp-search__ico" />
-          <input
-            id="q-header"
-            name="q"
-            type="search"
-            placeholder={lang === 'en' ? 'Search…' : 'Rechercher…'}
-            autoComplete="off"
-          />
-        </form>
-
-        <button
-          ref={toggleRef}
-          type="button"
-          className="acp-burger"
-          aria-expanded={open}
-          aria-controls="nav-sheet"
-          onClick={() => setOpen((v) => !v)}
-        >
-          {open ? t('nav.close') : t('nav.menu')}
-        </button>
-        </div>
-      </div>
-
-      {open && (
-        <div className="nav-sheet" id="nav-sheet" ref={sheetRef}>
-          <nav aria-label="Sections" className="wrap nav-sheet__list">
-            {VUES.map(([view, key, ico]) => (
-              <a
-                key={view}
-                href={`#/${view}`}
-                aria-current={estActif(view, route.view) ? 'page' : undefined}
-                onClick={(e) => {
-                  e.preventDefault()
-                  go(view)
-                }}
-              >
-                <Icon name={ico} size={17} />
-                {t(key)}
-              </a>
-            ))}
-            <hr />
-            {LIENS_ACP.map(([href, key]) => (
-              <a key={key} href={href} target="_blank" rel="noreferrer">
-                {t(key)} ↗
-              </a>
-            ))}
-            <hr />
-            <label className="lang lang--sheet">
-              <span className="sr-only">{lang === 'en' ? 'Language' : 'Langue'}</span>
-              <select value={lang} onChange={(e) => setLang(e.target.value)}>
-                {LANGS.map((l) => (
-                  <option key={l.code} value={l.code}>
-                    {l.nom}
-                  </option>
+        {ouvert && (
+          <nav className="volet" id="menu-mobile" ref={menuRef} aria-label={lang === 'en' ? 'Main menu' : 'Menu principal'}>
+            <div className="wrap">
+              <ul className="volet__liste">
+                {MENU.map(([vue, cle]) => (
+                  <li key={vue}>
+                    <a href={`#/${vue}`} aria-current={dansMenu(vue, route.view) ? 'true' : undefined} onClick={() => setOuvert(false)}>
+                      {t(cle)}
+                    </a>
+                    {vue === 'presentation' && (
+                      <ul>
+                        {VUES.map(([v, c]) => (
+                          <li key={v}>
+                            <a href={`#/${v}`} aria-current={dansFleches(v, route.view) ? 'page' : undefined} onClick={() => setOuvert(false)}>
+                              {t(c)}
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
                 ))}
-              </select>
-            </label>
+              </ul>
+              <Langues lang={lang} setLang={setLang} />
+            </div>
           </nav>
+        )}
+      </header>
+
+      {fleches && (
+        <div className="bande">
+          <div className="wrap bande__in">
+            <nav aria-label="Flèches de France" className="bande__liens">
+              {VUES.map(([vue, cle]) => (
+                <a key={vue} href={`#/${vue}`} aria-current={dansFleches(vue, route.view) ? 'page' : undefined}>
+                  {t(cle)}
+                </a>
+              ))}
+            </nav>
+            <a className="btn btn--rouge" href={INSCRIPTION} target="_blank" rel="noreferrer">
+              {lang === 'en' ? 'Sign up for a Flèche' : 'S’inscrire à une Flèche'}
+            </a>
+          </div>
         </div>
       )}
-    </header>
+
+      {cherche && <Recherche lang={lang} fermer={() => setCherche(false)} onSearch={onSearch} />}
+    </>
   )
 }

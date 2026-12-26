@@ -100,10 +100,7 @@ export default function Defis({ lang, data, routeParam = '' }) {
       <div className="wrap">
         <div className="section-head">
           <h1 id="h-defis" className="t-h2">
-            {t('view.defis')}{' '}
-            <span className="muted">
-              {L('formules homologuées, pionniers et grands défis', 'validated formulas, pioneers and great challenges')}
-            </span>
+            {t('view.defis')}
           </h1>
         </div>
 
@@ -881,18 +878,16 @@ function Combine() {
       </p>
       <p>
         {L(
-          'Les Relais de France sont organisés par les mêmes bénévoles que les Flèches : retrouvez leur règlement et leurs parcours sur la page des organisations du club.',
-          'The Relais de France are run by the same volunteers as the Flèches: find their rules and routes on the club’s events page.',
+          'Les Relais de France sont organisés par les mêmes bénévoles que les Flèches. Leur page donne le règlement et les parcours.',
+          'The Relais de France are run by the same volunteers as the Flèches. Their page has the rules and routes.',
         )}
       </p>
       <p>
         <a
           className="btn btn--secondary"
-          href="https://www.audax-club-parisien.com/organisation/relais-de-france/"
-          target="_blank"
-          rel="noreferrer"
+          href="#/organisations/relais-de-france"
         >
-          {L('Les Relais de France', 'The Relais de France')} ↗
+          {L('Les Relais de France', 'The Relais de France')}
         </a>
       </p>
     </div>

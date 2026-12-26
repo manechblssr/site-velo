@@ -130,12 +130,15 @@ export default function Clubs() {
         <PalmaresNav actif="clubs" />
         <div className="section-head section-head--row">
           <h1 id="h-clubs" className="t-h2">
-            {L('Palmarès club', 'Club records')}{' '}
-            <span className="muted">
-              {fmt(clubs.length)} clubs · {fmt(totalKm)} {L('km cumulés', 'km in total')}
-            </span>
+            {L('Palmarès club', 'Club records')}
           </h1>
         </div>
+        <p className="chapeau">
+          {L(
+            `${fmt(clubs.length)} clubs et ${fmt(totalKm)} km depuis 1997. Seuls les totaux du club sont affichés.`,
+            `${fmt(clubs.length)} clubs and ${fmt(totalKm)} km since 1997. Only club totals are shown.`,
+          )}
+        </p>
 
         <div className="toolbar" role="search" aria-label={L('Filtres du classement des clubs', 'Club ranking filters')}>
           <div className="toolbar__field toolbar__field--wide">
@@ -169,8 +172,8 @@ export default function Clubs() {
             </strong>
             {sens > 0 ? L(' (ordre croissant)', ' (ascending)') : ''}
             {L(
-              ' — cliquez en haut d’une colonne (Km, Flèches, Fléchards…) pour classer selon elle, une seconde fois pour inverser.',
-              ' — click the top of a column (Km, Flèches, Riders…) to rank by it, once more to reverse.',
+              '. Cliquez en haut d’une colonne pour classer selon elle, une seconde fois pour inverser.',
+              '. Click the top of a column to rank by it, once more to reverse.',
             )}
           </span>
         </div>
@@ -324,9 +327,9 @@ function FicheClub({ club, parClub, onClose, onGo, L }) {
         </div>
         <div className="kpi">
           <b className="kpi__v">
-            {fmt(club.O)} · {fmt(club.A)} · {fmt(club.B)}
+            {fmt(club.O)} / {fmt(club.A)} / {fmt(club.B)}
           </b>
-          <span className="kpi__l">{L('Or · Argent · Bronze', 'Gold · Silver · Bronze')}</span>
+          <span className="kpi__l">{L('Or / Argent / Bronze', 'Gold / Silver / Bronze')}</span>
         </div>
         <div className="kpi">
           <b className="kpi__v">#{club.rangKm}</b>
@@ -395,8 +398,8 @@ function FicheClub({ club, parClub, onClose, onGo, L }) {
           {membres.length === 40 && (
             <p className="t-small muted">
               {L(
-                "40 premiers fléchards affichés — ouvrez l'annuaire pour la liste complète.",
-                'Top 40 riders shown — open the directory for the full list.',
+                "40 premiers fléchards affichés. Ouvrez l'annuaire pour la liste complète.",
+                'Top 40 riders shown. Open the directory for the full list.',
               )}
             </p>
           )}

@@ -1,0 +1,2 @@
+# Le crochet est lu par un shell : fins de ligne Unix, même sous Windows.
+.githooks/* text eol=lf

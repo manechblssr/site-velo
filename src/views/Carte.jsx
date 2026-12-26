@@ -23,11 +23,6 @@ const ZOOM_FRANCE = 6
 
 const SOURCES_TUILES = [
   {
-    url: 'https://tile.openfreemap.org/{z}/{x}/{y}.png',
-    attribution:
-      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · fond <a href="https://openfreemap.org/">OpenFreeMap</a>',
-  },
-  {
     url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
   },
@@ -63,10 +58,10 @@ function sondeTuiles(url) {
 }
 
 const STYLE_FRANCE = {
-  color: '#0048a8',
+  color: '#0c4ea8',
   weight: 1.4,
   opacity: 0.55,
-  fillColor: '#dbe6f6',
+  fillColor: '#b4baea',
   fillOpacity: 0.5,
   interactive: false,
 }
@@ -74,9 +69,9 @@ const STYLE_FRANCE = {
 /* Tranches de distance : filtre + couleur des arcs (rampe du bleu ACP). */
 const TRANCHES_KM = [
   { id: 'toutes', label: 'Toutes', en: 'All', test: () => true },
-  { id: 'court', label: '≤ 300 km', test: (f) => f.km <= 300, couleur: '#5b93dc' },
-  { id: 'moyen', label: '300 – 600 km', test: (f) => f.km > 300 && f.km <= 600, couleur: '#1f5cbf' },
-  { id: 'long', label: '> 600 km', test: (f) => f.km > 600, couleur: '#0b2b66' },
+  { id: 'court', label: '≤ 300 km', test: (f) => f.km <= 300, couleur: '#7f8ad6' },
+  { id: 'moyen', label: '300 – 600 km', test: (f) => f.km > 300 && f.km <= 600, couleur: '#0c4ea8' },
+  { id: 'long', label: '> 600 km', test: (f) => f.km > 600, couleur: '#14234a' },
 ]
 
 function couleurDistance(km) {
@@ -85,10 +80,15 @@ function couleurDistance(km) {
   return TRANCHES_KM[3].couleur
 }
 
+// l'ouest est étiqueté côté mer : les noms ne se marchent plus dessus près de Paris
+const PLACE = {
+  CALAIS: 'g', DIEPPE: 'g', 'LE HAVRE': 'bg', 'MONT ST MICHEL': 'g', NANTES: 'g', 'LA ROCHELLE': 'g', BORDEAUX: 'g',
+  HENDAYE: 'g', LUCHON: 'g', MARSEILLE: 'g', CHERBOURG: 'g', BREST: 'b',
+}
 const COULEUR = {
   realisee: '#0f7a3d',
   manquante: '#9aa1ab',
-  depart: '#4d9aff',
+  depart: '#96283f',
 }
 const COULEUR_FORMULE = { O: '#b8892a', A: '#7b8594', B: '#a4602f' }
 const NOM_FORMULE = { O: 'Or', A: 'Argent', B: 'Bronze' }
@@ -386,7 +386,7 @@ export default function Carte({ lang, data, routeParam, onOpenFleche, onOpenPart
     const bloc = mapEl.current?.closest('.cx-map')
     if (!bloc) return
     const r = bloc.getBoundingClientRect()
-    const entete = document.querySelector('header.nav')?.getBoundingClientRect().bottom ?? 0
+    const entete = document.querySelector('.entete')?.getBoundingClientRect().bottom ?? 0
     const dispo = window.innerHeight - entete
     const ecart = r.height <= dispo ? r.top - entete - (dispo - r.height) / 2 : r.top - entete
     if (Math.abs(ecart) < 4) return
@@ -599,7 +599,7 @@ export default function Carte({ lang, data, routeParam, onOpenFleche, onOpenPart
       keyboard: false,
       zIndexOffset: 1000,
     })
-      .bindTooltip(tr('Paris · point de départ ou d’arrivée des 20 Flèches', 'Paris · start or finish point of the 20 Flèches'), {
+      .bindTooltip(tr('Paris, départ ou arrivée des 20 Flèches', 'Paris, start or finish of the 20 Flèches'), {
         direction: 'top',
         offset: [0, -12],
         className: 'fl-tip',
@@ -637,7 +637,7 @@ export default function Carte({ lang, data, routeParam, onOpenFleche, onOpenPart
     cont.querySelector('.leaflet-control-zoom-out')?.setAttribute('title', tr('Dézoomer', 'Zoom out'))
     const paris = refParis.current
     paris?.setTooltipContent(
-      tr('Paris · point de départ ou d’arrivée des 20 Flèches', 'Paris · start or finish point of the 20 Flèches'),
+      tr('Paris, départ ou arrivée des 20 Flèches', 'Paris, start or finish of the 20 Flèches'),
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lang])
@@ -679,14 +679,14 @@ export default function Carte({ lang, data, routeParam, onOpenFleche, onOpenPart
       vus.add(f.depart.commune)
       L.circleMarker([la, lo], {
         radius: rayon(),
-        color: '#0048a8',
+        color: '#0c4ea8',
         weight: 1.5,
         fillColor: COULEUR.depart,
         fillOpacity: 0.95,
         className: 'fl-depart',
       })
         .bindTooltip(
-          `<b>${esc(f.depart.commune)}</b><br>${tr('Départ décalé', 'Alternative start')} · ${esc(f.nom)} · ${fmt(f.depart.km)} km`,
+          `<b>${esc(f.depart.commune)}</b><br>${esc(f.nom)}, ${tr('départ décalé', 'alternative start')}, ${fmt(f.depart.km)} km`,
           { direction: 'top', className: 'fl-tip' },
         )
         .addTo(c.departs)
@@ -701,8 +701,8 @@ export default function Carte({ lang, data, routeParam, onOpenFleche, onOpenPart
       const geo = arc(PARIS, f.coords)
       const delai = `${Math.min(i, 19) * 45}ms`
       const fiche = () => ficheHtml(f, kmMax, mode === 'realisee' ? e : null, lang)
-      const tip = `<b>${esc(f.nom)}</b> · ${fmt(f.km)} km · ${fmt(f.dplus)} m D+${
-        e ? ` · ${NF[e.formule] ?? ''}` : ''
+      const tip = `<b>${esc(f.nom)}</b> ${fmt(f.km)} km, ${fmt(f.dplus)} m D+${
+        e ? `, ${NF[e.formule] ?? ''}` : ''
       }`
       const r = { id: f.id }
 
@@ -801,14 +801,14 @@ export default function Carte({ lang, data, routeParam, onOpenFleche, onOpenPart
           className: `fl-pin-wrap${manquant ? ' is-manquante' : ''}`,
           html: `<span class="fl-pin${formuleCls}${anime ? ' fl-pin--anime' : ''}" style="--c:${couleur};--d:${delai}${
             mode === 'realisee' && e?.formule ? `;--f:${COULEUR_FORMULE[e.formule]}` : ''
-          }"></span><span class="fl-pin__lbl${anime ? ' fl-pin__lbl--anime' : ''}" style="--d:${delai}">${esc(
+          }"></span><span class="fl-pin__lbl${PLACE[f.id] ? ` fl-pin__lbl--${PLACE[f.id]}` : ''}${anime ? ' fl-pin__lbl--anime' : ''}" style="--d:${delai}">${esc(
             f.nom,
           )}<em>${fmt(f.km)} km</em></span>`,
           iconSize: [16, 16],
           iconAnchor: [8, 8],
           popupAnchor: [0, -8],
         }),
-        title: `${f.nom} — ${fmt(f.km)} km`,
+        title: `${f.nom}, ${fmt(f.km)} km`,
         alt: f.nom,
         riseOnHover: true,
       })
@@ -994,27 +994,10 @@ export default function Carte({ lang, data, routeParam, onOpenFleche, onOpenPart
       <div className="wrap">
         <header className="cx-head">
           <div>
-            <p className="cx-kicker">
-              <Icon name="map" size={14} /> {t('nav.carte')}
-            </p>
             <h1 id="h-carte" className="cx-title">
               {t('view.carte')}
             </h1>
           </div>
-          <ul className="cx-stats" aria-label={tr('Chiffres clés', 'Key figures')}>
-            <li>
-              <Icon name="route" size={16} />
-              <b><Compteur v={fleches.length} /></b> {tr('flèches', 'Flèches')}
-            </li>
-            <li>
-              <Icon name="flag" size={16} />
-              <b><Compteur v={nbDeparts} /></b> {tr('départs décalés', 'alternative starts')}
-            </li>
-            <li>
-              <Icon name="medal" size={16} />
-              <b><Compteur v={meta.homologations} /></b> {tr('homologations', 'validated rides')}
-            </li>
-          </ul>
         </header>
 
         <div className="cx-bar" role="group" aria-label={tr('Filtres de la carte', 'Map filters')}>
@@ -1083,7 +1066,7 @@ export default function Carte({ lang, data, routeParam, onOpenFleche, onOpenPart
                 onClick={() => setCalque((c) => ({ ...c, [k]: !c[k] }))}
               >
                 <Icon name={calque[k] ? 'eye' : 'eye-off'} size={14} />
-                <Icon name={ico} size={14} /> {label}
+                {k === 'departs' ? <i className="cx-pastille" /> : <Icon name={ico} size={14} />} {label}
               </button>
             ))}
           </div>
@@ -1204,7 +1187,7 @@ export default function Carte({ lang, data, routeParam, onOpenFleche, onOpenPart
                       <span className="cx-item__txt">
                         <b>{f.nom}</b>
                         <span>
-                          {fmt(f.km)} km · {fmt(f.dplus)} m D+
+                          {fmt(f.km)} km, {fmt(f.dplus)} m D+
                         </span>
                         <span className="cx-item__bar" aria-hidden="true">
                           <i style={{ width: `${(f.km / kmMax) * 100}%`, background: couleur }} />
@@ -1307,7 +1290,7 @@ export default function Carte({ lang, data, routeParam, onOpenFleche, onOpenPart
                       {tr('homologations cumulées', 'validated rides so far')}
                       <em>
                         {' '}
-                        · +{fmt([...(chrono.cumul.get(histo)?.saison.values() ?? [])].reduce((a, n) => a + n, 0))}{' '}
+                        +{fmt([...(chrono.cumul.get(histo)?.saison.values() ?? [])].reduce((a, n) => a + n, 0))}{' '}
                         {tr('cette saison', 'this season')}
                       </em>
                     </span>
@@ -1344,35 +1327,24 @@ export default function Carte({ lang, data, routeParam, onOpenFleche, onOpenPart
               </div>
             )}
 
-            <div className={`cx-legend${histo !== null ? ' is-hidden' : ''}`}>
-              {sel ? (
-                <>
-                  <span>
-                    <i style={{ background: COULEUR.realisee }} /> {tr('Validée', 'Validated')}
-                  </span>
-                  <span>
-                    <i className="is-dash" style={{ borderColor: COULEUR.manquante }} /> {tr('À réaliser', 'To ride')}
-                  </span>
-                </>
-              ) : (
-                TRANCHES_KM.slice(1).map((x) => (
-                  <span key={x.id}>
-                    <i style={{ background: x.couleur }} /> {x.label}
-                  </span>
-                ))
-              )}
-              <span>
-                <i className="is-dot" style={{ background: COULEUR.depart }} /> {tr('Départ décalé', 'Alternative start')}
-              </span>
-            </div>
+            {sel && (
+              <div className="cx-legend">
+                <span>
+                  <i style={{ background: COULEUR.realisee }} /> {tr('Validée', 'Validated')}
+                </span>
+                <span>
+                  <i className="is-dash" style={{ borderColor: COULEUR.manquante }} /> {tr('À réaliser', 'To ride')}
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
         <p className="t-small muted map-note">
           <Icon name="info" size={13} />{' '}
           {tr(
-            'Arcs schématiques Paris → ville d’arrivée ; le sens du parcours reste libre (Paris-Province ou Province-Paris). Survolez une flèche pour la mettre en avant, cliquez pour sa fiche.',
-            'Schematic arcs from Paris → finish town; you are free to ride in either direction (Paris to the regions or back). Hover a Flèche to highlight it, click it for its profile.',
+            'Les arcs relient Paris à la ville d’arrivée sans suivre le tracé exact. Vous roulez dans le sens que vous voulez. Cliquez sur une Flèche pour ouvrir sa fiche.',
+            'The arcs link Paris to the finish town without following the exact route. You can ride in either direction. Click a Flèche to open its profile.',
           )}
         </p>
       </div>

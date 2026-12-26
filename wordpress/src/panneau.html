@@ -1,0 +1,831 @@
+<div id="fdf-panneau" class="fdf">
+  <style>
+/*@@BASE@@*/
+  </style>
+  <p class="fdf-chargement">Chargement du panneau…</p>
+  <script>
+  (function () {
+    'use strict'
+    const CFG = Object.assign({
+      rest: '/wp-json/fdf/v1/',
+      contact: 'fleches-et-relais-de-france@audax-club-parisien.com'
+    }, window.FDF || {})
+    const FLECHES = /*@@FLECHES@@*/[]
+    const FORMULES = [['O', 'Or'], ['A', 'Argent'], ['B', 'Bronze']]
+    const TRANCHES = [['', 'non renseignée'], ['e', 'moins de 20 ans'], ['d', '20 à 35 ans'], ['c', '35 à 50 ans'], ['b', '50 à 65 ans'], ['a', '65 ans et plus']]
+    const STATUTS = { attente: 'Pas de réponse', valide: 'Accord', refuse: 'Refus' }
+    const CHAMPS = [['club', 'Club'], ['dept', 'Département et pays'], ['age', 'Tranche d’âge']]
+    const AFFICHAGES = [['tout', 'Tout afficher'], ['choix', 'Le nom et les infos cochées'], ['pseudo', 'Un pseudonyme et les infos cochées']]
+    const PAR_PAGE = 30
+    const LOT_MAIL = 20
+    const LOT_IMPORT = 500
+    const AN = new Date().getFullYear()
+    const racine = document.getElementById('fdf-panneau')
+
+    /* ---------- petits outils ---------- */
+
+    /* Fabrique un élément. Les textes passent toujours par textContent : un nom
+       ou un club ne peut donc jamais être lu comme du HTML. */
+    function h(balise, props, ...enfants) {
+      const [nom, ...classes] = balise.split('.')
+      const el = document.createElement(nom)
+      if (classes.length) el.className = classes.join(' ')
+      for (const [k, v] of Object.entries(props || {})) {
+        if (v === null || v === undefined || v === false) continue
+        if (k.startsWith('on')) el.addEventListener(k.slice(2), v)
+        else if (k in el && !k.startsWith('aria') && k !== 'list' && k !== 'form') el[k] = v
+        else el.setAttribute(k, v === true ? '' : v)
+      }
+      for (const e of enfants.flat(3)) {
+        if (e === null || e === undefined || e === false) continue
+        el.append(e)
+      }
+      return el
+    }
+    const norm = (s) => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9@.]+/g, ' ').trim()
+    const fmt = (n) => Number(n || 0).toLocaleString('fr-FR')
+    const pl = (n, mot, pluriel) => fmt(n) + ' ' + (n > 1 ? pluriel || mot + 's' : mot)
+    const fdate = (iso) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '')
+    /* Le classeur note « 1er janvier » quand seule l'année est connue. */
+    const vraieDate = (iso) => (iso && !iso.endsWith('-01-01') ? iso : '')
+    const mailOk = (m) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(m || '').trim())
+    const nomFleche = (id) => (FLECHES.find((f) => f[0] === id) || [id, id])[1]
+    const nomFormule = (f) => (FORMULES.find((x) => x[0] === f) || ['', f])[1]
+    const nomDe = (p) => (p.nom + ' ' + p.prenom).trim()
+
+    let minuterie = 0
+    const annonce = h('div.fdf-toast', { role: 'status', 'aria-live': 'polite', hidden: true })
+    function dire(texte, action) {
+      clearTimeout(minuterie)
+      annonce.replaceChildren(h('span', null, texte))
+      if (action) annonce.append(h('button', { type: 'button', onclick: () => { annonce.hidden = true; action[1]() } }, action[0]))
+      annonce.hidden = false
+      minuterie = setTimeout(() => { annonce.hidden = true }, action ? 9000 : 4500)
+    }
+
+    /* Jeton de sécurité WordPress (nonce) : fourni par l'extrait, sinon demandé
+       à WordPress pour l'utilisateur connecté. */
+    const noncePret = CFG.nonce ? Promise.resolve() : fetch('/wp-admin/admin-ajax.php?action=rest-nonce', { credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.text() : ''))
+      .then((t) => { if (/^[a-f0-9]{10}$/.test(t)) CFG.nonce = t })
+      .catch(() => {})
+
+    async function api(methode, chemin, corps) {
+      await noncePret
+      let r
+      try {
+        r = await fetch(CFG.rest + 'admin/' + chemin, {
+          method: methode,
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': CFG.nonce || '' },
+          body: corps ? JSON.stringify(corps) : undefined
+        })
+      } catch (e) {
+        throw new Error('Le site ne répond pas. Vérifiez votre connexion, rien n’a été enregistré.')
+      }
+      const j = await r.json().catch(() => ({}))
+      if (r.ok) return j
+      if (j.code === 'rest_no_route') throw new Error('Le module n’est pas encore installé sur ce site. Un administrateur doit ajouter l’extrait « fleches-consentements.php » dans Code Snippets.')
+      if (j.code === 'rest_cookie_invalid_nonce') throw new Error('Votre session a expiré. Rechargez la page.')
+      if (r.status === 401) throw new Error('Connectez-vous à WordPress avec un compte autorisé.')
+      const e = new Error(j.message || 'Erreur ' + r.status)
+      e.doublon = r.status === 409
+      throw e
+    }
+
+    /* Désactive un bouton le temps d'une action et montre l'erreur s'il y en a. */
+    async function pendant(bouton, travail) {
+      if (bouton) bouton.disabled = true
+      racine.setAttribute('aria-busy', 'true')
+      try { return await travail() } catch (e) { dire(e.message) } finally {
+        racine.removeAttribute('aria-busy')
+        if (bouton) bouton.disabled = false
+      }
+    }
+
+    /* ---------- données ---------- */
+
+    let personnes = []
+    let dossiers = {}
+    let clubs = []
+    let nums = {}
+    let infos = {}
+    let parCode = new Map()
+    const DOSSIER_VIDE = { email: '', statut: 'attente', affichage: 'tout', champs: { club: false, dept: false, age: false }, pseudo: '' }
+    const dossier = (code) => dossiers[code] || DOSSIER_VIDE
+
+    function indexer() {
+      personnes.forEach((p) => { p.cle = norm([p.nom, p.prenom, p.club, p.code.replace('-', ' '), p.code.replace('-', '')].join(' ')) })
+      parCode = new Map(personnes.map((p) => [p.code, p]))
+    }
+    async function charger() {
+      const r = await api('POST', 'liste')
+      personnes = r.flechards.sort((a, b) => a.nom.localeCompare(b.nom, 'fr') || a.prenom.localeCompare(b.prenom, 'fr'))
+      dossiers = r.dossiers || {}
+      clubs = r.clubs
+      nums = r.nums || {}
+      infos = { maj: r.maj, homologations: r.homologations, site: r.site, pagePrivee: r.pagePrivee, mail: r.mailExemple }
+      indexer()
+    }
+    /* Reporte dans la liste ce que le serveur vient de renvoyer pour une fiche. */
+    function majFiche(f) {
+      const p = f.flechard
+      const l = parCode.get(p.code) || {}
+      const avant = l.nb || 0
+      Object.assign(l, p, { nb: f.homologations.length, der: f.homologations.reduce((m, x) => Math.max(m, x.saison), 0), club: (f.homologations.find((x) => x.club) || { club: '' }).club })
+      if (!parCode.has(p.code)) personnes.push(l)
+      infos.homologations += l.nb - avant
+      infos.maj = new Date().toISOString().slice(0, 10)
+      f.homologations.forEach((x) => { if (x.num > (nums[x.fleche] || 0)) nums[x.fleche] = x.num })
+      if (f.dossier) dossiers[p.code] = f.dossier
+      indexer()
+      rendreEtat()
+    }
+    /* Un accord retiré donne un nouveau code : la ligne suit. */
+    function majDossier(ancien, d) {
+      const p = parCode.get(ancien)
+      if (d.code !== ancien) {
+        delete dossiers[ancien]
+        if (p) p.code = d.code
+        if (vue.fiche && vue.fiche.flechard.code === ancien) vue.fiche = null
+        indexer()
+        dire('Accord retiré. ' + (p ? nomDe(p) : ancien) + ' apparaît maintenant sous le code ' + d.code + '.')
+      }
+      dossiers[d.code] = d
+    }
+
+    function chercher(liste, q) {
+      const mots = norm(q).split(' ').filter(Boolean)
+      return mots.length ? liste.filter((p) => mots.every((m) => p.cle.includes(m) || (dossier(p.code).email || '').toLowerCase().includes(m))) : liste
+    }
+
+    /* ---------- ossature ---------- */
+
+    const vue = { onglet: 'palmares', q: '', fiche: null, modifie: null, identite: false, qc: '', filtre: '', page: 1, ouvert: null }
+    const etat = h('p.fdf-etat')
+    const zones = { palmares: h('section'), consentements: h('section'), base: h('section') }
+    const onglets = [['palmares', 'Palmarès'], ['consentements', 'Consentements'], ['base', 'Sauvegarde et journal']].map(([id, titre]) => {
+      zones[id].id = 'fdf-z-' + id
+      zones[id].setAttribute('role', 'tabpanel')
+      zones[id].setAttribute('aria-labelledby', 'fdf-o-' + id)
+      return h('button', { type: 'button', role: 'tab', id: 'fdf-o-' + id, 'aria-controls': 'fdf-z-' + id, onclick: () => ouvrir(id), onkeydown: flechesOnglets }, titre)
+    })
+    function flechesOnglets(e) {
+      const pas = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
+      if (!pas) return
+      const i = (onglets.indexOf(e.target) + pas + onglets.length) % onglets.length
+      onglets[i].focus()
+      onglets[i].click()
+    }
+    function ouvrir(id) {
+      vue.onglet = id
+      onglets.forEach((o) => {
+        const actif = o.id === 'fdf-o-' + id
+        o.setAttribute('aria-selected', String(actif))
+        o.tabIndex = actif ? 0 : -1
+      })
+      Object.entries(zones).forEach(([k, z]) => { z.hidden = k !== id })
+      ;({ palmares: rendrePalmares, consentements: rendreConsentements, base: rendreBase })[id]()
+    }
+    function rendreEtat() {
+      etat.replaceChildren(
+        h('b', null, pl(personnes.length, 'fléchard')), ', ', h('b', null, pl(infos.homologations, 'homologation')),
+        infos.maj ? '. Dernière modification le ' + fdate(infos.maj) + '.' : '.',
+        ' Le site public se met à jour tout seul, en cinq minutes au plus. ',
+        h('a', { href: infos.site, target: '_blank', rel: 'noopener' }, 'Voir le site')
+      )
+    }
+
+    /* ---------- onglet Palmarès ---------- */
+
+    const listeP = h('ul.fdf-liste')
+    const compteP = h('p.fdf-aide')
+    const chercheP = h('input', { type: 'search', placeholder: 'Nom, club ou code', oninput: (e) => { vue.q = e.target.value; rendreListeP() } })
+    const ficheZone = h('div.fdf-fiche')
+    let palmaresPret = false
+
+    function rendrePalmares() {
+      if (!palmaresPret) {
+        palmaresPret = true
+        zones.palmares.append(h('div.fdf-deux', null,
+          h('div.fdf-cote', null,
+            h('label.fdf-champ', null, 'Chercher un fléchard', chercheP),
+            h('div.fdf-actions', null,
+              h('button.fdf-btn', { type: 'button', onclick: () => { vue.fiche = null; vue.identite = 'neuf'; rendreFiche(); ficheZone.querySelector('input').focus() } }, 'Nouveau fléchard'),
+              h('button.fdf-btn', { type: 'button', onclick: () => { vue.fiche = null; vue.identite = 'collage'; rendreFiche(); ficheZone.querySelector('textarea').focus() } }, 'Coller un tableau')
+            ),
+            compteP, listeP
+          ),
+          ficheZone
+        ))
+      }
+      rendreListeP()
+      rendreFiche()
+    }
+
+    function rendreListeP() {
+      const tout = vue.q.trim() ? chercher(personnes, vue.q) : personnes.filter((p) => p.der).sort((a, b) => b.der - a.der || b.nb - a.nb)
+      const vis = tout.slice(0, PAR_PAGE)
+      compteP.textContent = vue.q.trim()
+        ? (tout.length ? pl(tout.length, 'résultat') + (tout.length > vis.length ? ', les ' + PAR_PAGE + ' premiers sont affichés' : '') : 'Personne ne correspond. Vérifiez l’orthographe ou créez un nouveau fléchard.')
+        : 'Les fléchards les plus récents'
+      listeP.replaceChildren(...vis.map((p) => h('li', null,
+        h('button', { type: 'button', 'aria-current': vue.fiche && vue.fiche.flechard.code === p.code ? 'true' : null, onclick: () => ouvrirFiche(p.code) },
+          h('b', null, nomDe(p)),
+          h('span', null, [p.club, pl(p.nb, 'Flèche')].filter(Boolean).join(', ')),
+          h('code', null, p.code)
+        ))))
+    }
+
+    async function ouvrirFiche(code) {
+      await pendant(null, async () => {
+        vue.fiche = await api('POST', 'fiche', { code })
+        vue.modifie = null
+        vue.identite = false
+        rendreListeP()
+        rendreFiche()
+        ficheZone.querySelector('h3').focus()
+        if (ficheZone.getBoundingClientRect().top > innerHeight * 0.6) ficheZone.scrollIntoView({ block: 'start' })
+      })
+    }
+
+    function rendreFiche() {
+      const f = vue.fiche
+      if (vue.identite === 'neuf') return ficheZone.replaceChildren(h('h3', { tabIndex: -1 }, 'Nouveau fléchard'), h('p.fdf-aide', null, 'Un code est tiré au hasard. Le nom reste privé tant que la personne n’a pas donné son accord.'), formIdentite(null))
+      if (vue.identite === 'collage') return ficheZone.replaceChildren(...collage())
+      if (!f) return ficheZone.replaceChildren(h('div.fdf-vide', null, h('p', null, 'Choisissez un fléchard dans la liste pour voir et compléter son palmarès.')))
+      const p = f.flechard
+      const d = f.dossier || DOSSIER_VIDE
+      const infosP = [p.sexe === 'F' ? 'femme' : 'homme', p.dept ? 'département ' + p.dept : '', p.pays, p.tranche ? (TRANCHES.find((t) => t[0] === p.tranche) || [])[1] : ''].filter(Boolean).join(', ')
+      ficheZone.replaceChildren(
+        h('header', null,
+          h('div', null, h('h3', { tabIndex: -1 }, nomDe(p)), h('p.fdf-aide', null, infosP)),
+          h('p.fdf-code', null, h('span', null, 'Code public'), h('code', null, p.code))
+        ),
+        h('p.fdf-ligne-etat', null,
+          h('span.fdf-pastille.' + d.statut, null, STATUTS[d.statut]),
+          d.statut === 'valide' ? ' Le site affiche : ' + resume(d, p) + '. ' : ' Le site affiche seulement le code. ',
+          h('button.fdf-lien', { type: 'button', onclick: () => { vue.qc = p.code; vue.filtre = ''; vue.page = 1; vue.ouvert = p.code; chercheC.value = p.code; ouvrir('consentements') } }, 'Voir le consentement')
+        ),
+        vue.identite === true
+          ? formIdentite(p)
+          : h('p', null, h('button.fdf-lien', { type: 'button', onclick: () => { vue.identite = true; rendreFiche() } }, 'Corriger l’identité')),
+        h('h4', null, 'Ajouter une homologation'),
+        formHomologation(null),
+        h('h4', null, f.homologations.length ? pl(f.homologations.length, 'homologation') : 'Aucune homologation pour l’instant'),
+        f.homologations.length ? tableHomologations(f.homologations) : null,
+        h('details.fdf-danger', null, h('summary', null, 'Effacer cette personne'), formEffacer(p))
+      )
+    }
+
+    function tableHomologations(lignes) {
+      const corps = h('tbody')
+      lignes.forEach((x) => {
+        if (vue.modifie === x.id) {
+          corps.append(h('tr', null, h('td', { colSpan: 7 }, formHomologation(x))))
+          return
+        }
+        corps.append(h('tr', null,
+          h('td', { 'data-t': 'Saison' }, String(x.saison)),
+          h('th', { scope: 'row' }, 'Paris-' + nomFleche(x.fleche)),
+          h('td', { 'data-t': 'Formule' }, h('span.fdf-formule.' + x.formule, null, nomFormule(x.formule))),
+          h('td', { 'data-t': 'Date' }, fdate(vraieDate(x.date)) || '—'),
+          h('td', { 'data-t': 'N°' }, x.num ? String(x.num) : '—'),
+          h('td', { 'data-t': 'Club' }, x.club || '—'),
+          h('td.fdf-fin', null,
+            h('button.fdf-lien', { type: 'button', 'aria-label': 'Modifier Paris-' + nomFleche(x.fleche) + ' ' + x.saison, onclick: () => { vue.modifie = x.id; rendreFiche(); ficheZone.querySelector('tbody select').focus() } }, 'Modifier'),
+            h('button.fdf-lien.fdf-rouge', { type: 'button', 'aria-label': 'Supprimer Paris-' + nomFleche(x.fleche) + ' ' + x.saison, onclick: (e) => supprimer(x, e.target) }, 'Supprimer')
+          )
+        ))
+      })
+      return h('div.fdf-defile', null, h('table', null,
+        h('thead', null, h('tr', null, ['Saison', 'Flèche', 'Formule', 'Date', 'N°', 'Club'].map((t) => h('th', { scope: 'col' }, t)), h('th', { scope: 'col' }, h('span.fdf-cache', null, 'Actions')))),
+        corps))
+    }
+
+    const memoire = { saison: AN }
+    function formHomologation(x) {
+      const dernier = vue.fiche.homologations.find((y) => y.club) || {}
+      const v = x || { fleche: '', saison: memoire.saison, formule: 'B', date: '', num: '', club: dernier.club || '', med: 0, grp: 0 }
+      /* Le numéro proposé suit le dernier attribué ; une Flèche ancienne a déjà
+         le sien, sur sa carte ou dans la brochure de l'année. */
+      const proposer = () => {
+        if (x || numTouche) return
+        const { fleche, saison } = form.elements
+        num.value = fleche.value && Number(saison.value) >= AN - 1 ? String((nums[fleche.value] || 0) + 1) : ''
+      }
+      let numTouche = false
+      const num = h('input', { name: 'num', inputMode: 'numeric', autocomplete: 'off', value: x ? (v.num || '') : '', oninput: () => { numTouche = true } })
+      const uid = 'f' + (x ? x.id : 'neuf')
+      const form = h('form.fdf-form', {
+        onsubmit: (e) => {
+          e.preventDefault()
+          const d = Object.fromEntries(new FormData(form))
+          const corps = {
+            id: x ? x.id : undefined, code: vue.fiche.flechard.code, fleche: d.fleche, saison: Number(d.saison), formule: d.formule,
+            date: d.date || '', num: d.num.trim(), club: d.club.trim(), med: d.med ? 1 : 0, grp: d.grp ? 1 : 0
+          }
+          const c = clubs.find((k) => k[0] === corps.club)
+          corps.clubCode = c ? c[1] : ''
+          corps.fede = c ? c[2] : ''
+          enregistrerHomologation(corps, form.querySelector('[type=submit]'), !x)
+        }
+      },
+        h('label.fdf-champ', null, 'Flèche', h('select', {
+          name: 'fleche', required: true,
+          onchange: () => proposer()
+        }, h('option', { value: '' }, 'Choisir…'), FLECHES.map((f) => h('option', { value: f[0], selected: f[0] === v.fleche }, 'Paris-' + f[1])))),
+        h('label.fdf-champ.fdf-court', null, 'Saison', h('input', { name: 'saison', type: 'number', min: 1954, max: AN + 1, required: true, value: v.saison, oninput: (e) => { if (!x) memoire.saison = Number(e.target.value) || AN; proposer() } })),
+        h('fieldset.fdf-choix', null, h('legend', null, 'Formule'), FORMULES.map((f) => h('label.' + f[0], null, h('input', { type: 'radio', name: 'formule', value: f[0], checked: f[0] === v.formule }), h('span', null, f[1])))),
+        h('label.fdf-champ.fdf-court', null, 'N° d’homologation', num),
+        h('label.fdf-champ', null, h('span', null, 'Date de réalisation ', h('i', null, 'si connue')), h('input', { name: 'date', type: 'date', min: '1954-01-01', max: (AN + 1) + '-12-31', value: vraieDate(v.date), onchange: (e) => { if (!x && e.target.value) { form.elements.saison.value = e.target.value.slice(0, 4); proposer() } } })),
+        h('label.fdf-champ.fdf-large', null, h('span', null, 'Club ', h('i', null, 'pour cette Flèche')), h('input', { name: 'club', list: 'fdf-clubs', autocomplete: 'off', value: v.club || '' })),
+        h('div.fdf-cases', null,
+          h('label', null, h('input', { type: 'checkbox', name: 'med', checked: Boolean(v.med) }), ' médaille demandée'),
+          h('label', null, h('input', { type: 'checkbox', name: 'grp', checked: Boolean(v.grp) }), ' roulée en groupe')),
+        h('div.fdf-actions', null,
+          h('button.fdf-btn.fdf-prim', { type: 'submit' }, x ? 'Enregistrer' : 'Ajouter au palmarès'),
+          x ? h('button.fdf-btn', { type: 'button', onclick: () => { vue.modifie = null; rendreFiche() } }, 'Annuler') : null)
+      )
+      form.id = uid
+      return form
+    }
+
+    async function enregistrerHomologation(corps, bouton, neuf) {
+      await pendant(bouton, async () => {
+        let r
+        try { r = await api('POST', 'homologation', corps) } catch (e) {
+          if (!e.doublon || !confirm(e.message + '\n\nEnregistrer quand même ?')) throw e
+          r = await api('POST', 'homologation', Object.assign({ forcer: true }, corps))
+        }
+        vue.fiche = r
+        vue.modifie = null
+        majFiche(r)
+        rendreListeP()
+        rendreFiche()
+        dire((neuf ? 'Ajouté : ' : 'Corrigé : ') + 'Paris-' + nomFleche(corps.fleche) + ' ' + corps.saison + '.')
+      })
+    }
+    async function supprimer(x, bouton) {
+      await pendant(bouton, async () => {
+        const r = await api('POST', 'homologation-supprimer', { id: x.id })
+        vue.fiche = r
+        majFiche(r)
+        rendreListeP()
+        rendreFiche()
+        dire('Paris-' + nomFleche(x.fleche) + ' ' + x.saison + ' supprimé.', ['Annuler', () => enregistrerHomologation(Object.assign({ forcer: true }, r.supprimee), null, true)])
+      })
+    }
+
+    function formIdentite(p) {
+      const v = p || { nom: '', prenom: '', sexe: 'H', dept: '', pays: 'FRANCE', tranche: '' }
+      const form = h('form.fdf-form', {
+        onsubmit: (e) => {
+          e.preventDefault()
+          pendant(form.querySelector('[type=submit]'), async () => {
+            const corps = Object.assign(Object.fromEntries(new FormData(form)), { code: p ? p.code : '' })
+            let r
+            try { r = await api('POST', 'flechard', corps) } catch (err) {
+              if (!err.doublon || !confirm(err.message + '\n\nCréer quand même une autre fiche, pour un homonyme ?')) throw err
+              r = await api('POST', 'flechard', Object.assign({ forcer: true }, corps))
+            }
+            vue.fiche = r
+            vue.identite = false
+            majFiche(r)
+            rendreListeP()
+            rendreFiche()
+            dire(p ? 'Identité corrigée.' : nomDe(r.flechard) + ' ajouté sous le code ' + r.flechard.code + '.')
+          })
+        }
+      },
+        h('label.fdf-champ', null, 'Nom', h('input', { name: 'nom', required: true, value: v.nom, autocomplete: 'off' })),
+        h('label.fdf-champ', null, 'Prénom', h('input', { name: 'prenom', value: v.prenom, autocomplete: 'off' })),
+        h('fieldset.fdf-choix', null, h('legend', null, 'Palmarès'), [['F', 'Femmes'], ['H', 'Hommes']].map((s) => h('label', null, h('input', { type: 'radio', name: 'sexe', value: s[0], checked: s[0] === v.sexe }), h('span', null, s[1])))),
+        h('label.fdf-champ.fdf-court', null, 'Département', h('input', { name: 'dept', value: v.dept, autocomplete: 'off' })),
+        h('label.fdf-champ', null, 'Pays', h('input', { name: 'pays', value: v.pays, autocomplete: 'off' })),
+        h('label.fdf-champ', null, 'Tranche d’âge', h('select', { name: 'tranche' }, TRANCHES.map((t) => h('option', { value: t[0], selected: t[0] === v.tranche }, t[1])))),
+        h('div.fdf-actions', null,
+          h('button.fdf-btn.fdf-prim', { type: 'submit' }, p ? 'Enregistrer' : 'Créer la fiche'),
+          h('button.fdf-btn', { type: 'button', onclick: () => { vue.identite = false; rendreFiche() } }, 'Annuler'))
+      )
+      return form
+    }
+
+    function formEffacer(p) {
+      const champ = h('input', { autocomplete: 'off', placeholder: p.code })
+      return h('form.fdf-form', {
+        onsubmit: (e) => {
+          e.preventDefault()
+          pendant(e.submitter, async () => {
+            await api('POST', 'flechard-supprimer', { code: p.code, confirmation: champ.value.trim().toUpperCase() })
+            infos.homologations -= vue.fiche.homologations.length
+            personnes = personnes.filter((x) => x.code !== p.code)
+            delete dossiers[p.code]
+            indexer()
+            vue.fiche = null
+            rendreEtat()
+            rendrePalmares()
+            dire('Fiche effacée.')
+          })
+        }
+      },
+        h('p', null, 'Efface son identité, toutes ses homologations et son consentement. Les totaux du site baissent d’autant. C’est définitif : pour une demande d’effacement, ou une fiche créée par erreur.'),
+        h('label.fdf-champ', null, 'Recopiez son code pour confirmer', champ),
+        h('div.fdf-actions', null, h('button.fdf-btn.fdf-rouge', { type: 'submit' }, 'Effacer définitivement')))
+    }
+
+    /* Saisie de plusieurs lignes copiées d'un tableur. */
+    const ENTETES = 'NOM Prénom | Flèche | date ou saison | formule | n° | club'
+    let lignesLues = []
+    function lireLigne(texte) {
+      const c = texte.split(texte.includes('\t') ? '\t' : ';').map((s) => s.trim())
+      const l = { texte, qui: c[0] || '', erreurs: [] }
+      const gens = personnes.filter((p) => norm(nomDe(p)) === norm(c[0]) || norm(p.prenom + ' ' + p.nom) === norm(c[0]) || p.code === c[0].toUpperCase())
+      const parClub = gens.length > 1 && c[5] ? gens.filter((p) => norm(p.club) === norm(c[5])) : gens
+      if (parClub.length === 1) l.p = parClub[0]
+      else l.erreurs.push(gens.length ? gens.length + ' personnes portent ce nom : saisissez son code' : 'personne inconnue : créez d’abord sa fiche')
+      const dest = norm(c[1]).replace(/^paris /, '').replace(/ paris$/, '').replace(/^le /, '')
+      const f = FLECHES.find((x) => [x[0], x[1]].some((n) => norm(n).replace(/^le /, '').replace('saint', 'st') === dest.replace('saint', 'st')))
+      if (f) l.fleche = f[0]
+      else l.erreurs.push('Flèche inconnue « ' + (c[1] || '') + ' »')
+      const d = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(c[2] || '')
+      const iso = /^\d{4}-\d{2}-\d{2}$/.test(c[2] || '') ? c[2] : d ? d[3] + '-' + d[2].padStart(2, '0') + '-' + d[1].padStart(2, '0') : ''
+      l.date = iso
+      l.saison = iso ? Number(iso.slice(0, 4)) : /^\d{4}$/.test(c[2] || '') ? Number(c[2]) : 0
+      if (!l.saison) l.erreurs.push('date ou saison illisible')
+      l.formule = { o: 'O', or: 'O', a: 'A', argent: 'A', b: 'B', bronze: 'B', '': 'B' }[norm(c[3])]
+      if (!l.formule) l.erreurs.push('formule inconnue « ' + c[3] + ' »')
+      l.num = (c[4] || '').replace(/\s/g, '')
+      l.club = c[5] || (l.p ? l.p.club : '')
+      return l
+    }
+    function collage() {
+      const bilan = h('div', { 'aria-live': 'polite' })
+      const zone = h('textarea', { rows: 8, spellcheck: false, placeholder: 'EXEMPLE Camille\tNice\t14/06/2026\tBronze\t1925\tAudax Club Parisien', oninput: () => { lignesLues = zone.value.split(/\r?\n/).filter((l) => l.trim()).map(lireLigne); montrer() } })
+      const montrer = () => {
+        const bonnes = lignesLues.filter((l) => !l.erreurs.length)
+        bilan.replaceChildren(...(lignesLues.length ? [
+          h('div.fdf-defile', null, h('table', null,
+            h('thead', null, h('tr', null, ['Fléchard', 'Flèche', 'Saison', 'Formule', 'N°', 'Résultat'].map((t) => h('th', { scope: 'col' }, t)))),
+            h('tbody', null, lignesLues.map((l) => h('tr', null,
+              h('th', { scope: 'row' }, l.p ? nomDe(l.p) : l.qui),
+              h('td', { 'data-t': 'Flèche' }, l.fleche ? 'Paris-' + nomFleche(l.fleche) : '—'),
+              h('td', { 'data-t': 'Saison' }, l.saison ? String(l.saison) : '—'),
+              h('td', { 'data-t': 'Formule' }, l.formule ? nomFormule(l.formule) : '—'),
+              h('td', { 'data-t': 'N°' }, l.num || '—'),
+              h('td', { 'data-t': 'Résultat' }, l.erreurs.length ? h('span.fdf-ko', null, l.erreurs.join(', ')) : l.fait ? 'enregistré' : 'prêt')
+            ))))),
+          h('div.fdf-actions', null, h('button.fdf-btn.fdf-prim', { type: 'button', disabled: !bonnes.some((l) => !l.fait), onclick: (e) => envoyerLignes(e.target, montrer) }, 'Enregistrer ' + pl(bonnes.filter((l) => !l.fait).length, 'ligne')))
+        ] : []))
+      }
+      lignesLues = []
+      return [
+        h('h3', { tabIndex: -1 }, 'Coller un tableau'),
+        h('p', null, 'Copiez les lignes dans votre tableur et collez-les ici. Une ligne par homologation, avec les colonnes dans cet ordre :'),
+        h('p.fdf-colonnes', null, ENTETES.split(' | ').map((t) => h('span', null, t))),
+        h('p.fdf-aide', null, 'Le n° et le club peuvent rester vides. Rien n’est enregistré avant votre clic.'),
+        h('label.fdf-champ', null, 'Lignes', zone),
+        bilan
+      ]
+    }
+    async function envoyerLignes(bouton, montrer) {
+      await pendant(bouton, async () => {
+        let n = 0
+        for (const l of lignesLues) {
+          if (l.erreurs.length || l.fait) continue
+          const c = clubs.find((k) => norm(k[0]) === norm(l.club)) || [l.club, '', '']
+          try {
+            majFiche(await api('POST', 'homologation', { code: l.p.code, fleche: l.fleche, saison: l.saison, formule: l.formule, date: l.date, num: l.num, club: c[0], clubCode: c[1], fede: c[2] }))
+            l.fait = true
+            n += 1
+          } catch (e) { l.erreurs.push(e.message) }
+          montrer()
+        }
+        rendreListeP()
+        dire(pl(n, 'homologation enregistrée', 'homologations enregistrées') + '.')
+      })
+    }
+
+    /* ---------- onglet Consentements ---------- */
+
+    const chercheC = h('input', { type: 'search', placeholder: 'Nom, club, code ou e-mail', oninput: (e) => { vue.qc = e.target.value; vue.page = 1; rendreListeC() } })
+    const filtresC = h('div.fdf-filtres', { role: 'group', 'aria-label': 'Filtrer par état' })
+    const listeC = h('div')
+    const pagesC = h('nav.fdf-pages', { 'aria-label': 'Pages' })
+    const envoiC = h('div')
+    let consentPret = false
+    let envoi = null
+
+    const FILTRES = [
+      ['', 'Tous', () => true],
+      ['sansmail', 'Sans e-mail', (d) => !d.email],
+      ['amail', 'Mail à envoyer', (d) => d.email && !d.envoye && d.statut === 'attente'],
+      ['envoye', 'En attente de réponse', (d) => d.envoye && d.statut === 'attente'],
+      ['valide', 'Accord', (d) => d.statut === 'valide'],
+      ['refuse', 'Refus', (d) => d.statut === 'refuse'],
+      ['signale', 'À vérifier', (d) => d.signale]
+    ]
+
+    function resume(d, p) {
+      const c = d.affichage === 'tout' ? { club: true, dept: true, age: true } : d.champs
+      const bouts = [d.affichage === 'pseudo' ? '« ' + d.pseudo + ' »' : 'son nom']
+      CHAMPS.forEach((x) => { if (c[x[0]]) bouts.push(x[1].toLowerCase()) })
+      return bouts.join(', ')
+    }
+    function histoire(d) {
+      if (d.statut !== 'attente') return (d.par === 'personne' ? 'Répondu par la personne' : 'Saisi par un responsable') + (d.repondu ? ' le ' + fdate(d.repondu) : '')
+      if (d.signale) return '« Ce n’est pas moi », signalé le ' + fdate(d.signale) + '. Vérifiez l’adresse avant de renvoyer un mail.'
+      if (!d.email) return 'Pas d’adresse e-mail'
+      if (!d.envoye) return 'Mail pas encore envoyé'
+      return 'Mail envoyé le ' + fdate(d.envoye) + (!d.lienActif ? ', lien désactivé' : d.confirme ? ', page ouverte le ' + fdate(d.confirme) : '')
+    }
+
+    function rendreConsentements() {
+      if (!consentPret) {
+        consentPret = true
+        zones.consentements.append(
+          envoiC,
+          h('label.fdf-champ', null, 'Chercher', chercheC),
+          filtresC, listeC, pagesC,
+          h('details', null, h('summary', null, 'Ajouter des adresses e-mail en une fois'), formAdresses()),
+          h('details', null, h('summary', null, 'Lire le mail que reçoivent les fléchards'),
+            h('p', null, h('b', null, 'Objet : '), infos.mail.sujet), h('pre', null, infos.mail.corps)),
+          h('p', null, h('button.fdf-btn', { type: 'button', onclick: exporter }, 'Exporter la liste (CSV)'))
+        )
+      }
+      rendreEnvoi()
+      rendreListeC()
+    }
+
+    const cibles = (relances) => personnes.filter((p) => {
+      const d = dossier(p.code)
+      return mailOk(d.email) && d.statut === 'attente' && !d.signale && (relances || !d.envoye)
+    })
+
+    function rendreEnvoi() {
+      if (envoi) {
+        envoiC.replaceChildren(h('div.fdf-encart', null,
+          h('b', null, envoi.fini ? (envoi.stop ? 'Envoi arrêté' : 'Envoi terminé') : 'Envoi en cours'),
+          h('progress', { max: envoi.total, value: envoi.fait }),
+          h('p', null, pl(envoi.ok, 'mail envoyé', 'mails envoyés') + ' sur ' + fmt(envoi.total) + (envoi.ko.length ? '. ' + pl(envoi.ko.length, 'échec') + ' : ' + envoi.ko.slice(0, 4).join(', ') : '.')),
+          envoi.fini
+            ? h('button.fdf-btn', { type: 'button', onclick: () => { envoi = null; rendreEnvoi() } }, 'Fermer')
+            : h('button.fdf-btn', { type: 'button', onclick: () => { envoi.stop = true } }, 'Arrêter')
+        ))
+        return
+      }
+      const neufs = cibles(false).length
+      const relances = cibles(true).length - neufs
+      envoiC.replaceChildren(h('div.fdf-encart', null,
+        h('b', null, 'Demander leur accord aux fléchards'),
+        h('p', null, 'Chacun reçoit par mail un lien personnel, et choisit lui-même ce que le site affiche. Sans réponse, il reste sous son code.'),
+        h('div.fdf-actions', null,
+          h('button.fdf-btn.fdf-prim', { type: 'button', disabled: !neufs, onclick: () => envoyerTous(false) }, neufs ? 'Envoyer ' + pl(neufs, 'mail') : 'Aucun mail à envoyer'),
+          relances ? h('button.fdf-btn', { type: 'button', onclick: () => envoyerTous(true) }, 'Relancer ' + pl(relances, 'personne') + ' sans réponse') : null)
+      ))
+    }
+
+    async function envoyerTous(relance) {
+      const liste = cibles(relance).filter((p) => Boolean(dossier(p.code).envoye) === relance)
+      if (!confirm('Envoyer ' + pl(liste.length, 'mail') + ' maintenant ?' + (relance ? '\n\nChaque personne reçoit un nouveau lien, l’ancien ne marchera plus.' : ''))) return
+      envoi = { total: liste.length, fait: 0, ok: 0, ko: [], stop: false, fini: false }
+      while (liste.length > envoi.fait && !envoi.stop) {
+        rendreEnvoi()
+        const lot = liste.slice(envoi.fait, envoi.fait + LOT_MAIL)
+        try {
+          const r = await api('POST', 'envoyer', { codes: lot.map((p) => p.code) })
+          r.resultats.forEach((x) => {
+            if (x.ok) { envoi.ok += 1; dossiers[x.code] = x.dossier } else envoi.ko.push((parCode.has(x.code) ? nomDe(parCode.get(x.code)) : x.code) + ' (' + x.erreur + ')')
+          })
+        } catch (e) {
+          envoi.ko.push(e.message)
+          envoi.stop = true
+        }
+        envoi.fait += lot.length
+      }
+      envoi.fini = true
+      rendreEnvoi()
+      rendreListeC()
+    }
+
+    async function sauver(code, corps, bouton) {
+      return pendant(bouton, async () => {
+        const r = await api('POST', 'dossier', Object.assign({ code }, corps))
+        majDossier(r.ancien, r.dossier)
+        if (vue.ouvert === code) vue.ouvert = r.dossier.code
+        rendreEnvoi()
+        rendreListeC()
+        return r.dossier
+      })
+    }
+
+    function rendreListeC() {
+      const f = FILTRES.find((x) => x[0] === vue.filtre)
+      const trouves = chercher(personnes, vue.qc)
+      filtresC.replaceChildren(...FILTRES.map((x) => {
+        const n = trouves.filter((p) => x[2](dossier(p.code))).length
+        return h('button', { type: 'button', 'aria-pressed': String(vue.filtre === x[0]), onclick: () => { vue.filtre = x[0]; vue.page = 1; rendreListeC() } }, x[1], h('span', null, fmt(n)))
+      }))
+      const liste = trouves.filter((p) => f[2](dossier(p.code)))
+      const pages = Math.max(1, Math.ceil(liste.length / PAR_PAGE))
+      vue.page = Math.min(vue.page, pages)
+      const vis = liste.slice((vue.page - 1) * PAR_PAGE, vue.page * PAR_PAGE)
+      listeC.replaceChildren(vis.length
+        ? h('ul.fdf-dossiers', null, vis.map(ligneDossier))
+        : h('div.fdf-vide', null, h('p', null, vue.qc ? 'Personne ne correspond à cette recherche.' : 'Personne dans cette catégorie pour l’instant.')))
+      pagesC.replaceChildren(...(pages > 1 ? [
+        h('button.fdf-btn', { type: 'button', disabled: vue.page === 1, onclick: () => { vue.page -= 1; rendreListeC() } }, 'Précédents'),
+        h('span', null, 'Page ' + vue.page + ' sur ' + pages),
+        h('button.fdf-btn', { type: 'button', disabled: vue.page === pages, onclick: () => { vue.page += 1; rendreListeC() } }, 'Suivants')
+      ] : []))
+    }
+
+    function ligneDossier(p) {
+      const d = dossier(p.code)
+      const ouvert = vue.ouvert === p.code
+      return h('li', { className: ouvert ? 'ouvert' : '' },
+        h('button.fdf-tete', { type: 'button', 'aria-expanded': String(ouvert), onclick: () => { vue.ouvert = ouvert ? null : p.code; rendreListeC() } },
+          h('b', null, nomDe(p)),
+          h('span.fdf-pastille.' + (d.signale ? 'refuse' : d.statut), null, d.signale ? 'À vérifier' : STATUTS[d.statut]),
+          h('span.fdf-suite', null, d.statut === 'valide' ? 'Affiche ' + resume(d, p) : histoire(d)),
+          h('code', null, p.code)),
+        ouvert ? detailDossier(p, d) : null)
+    }
+
+    function detailDossier(p, d) {
+      const mail = h('input', { type: 'email', value: d.email, placeholder: 'prenom.nom@exemple.fr', autocomplete: 'off' })
+      const peutEnvoyer = mailOk(d.email) && d.statut === 'attente'
+      const choix = h('form.fdf-form', {
+        onsubmit: (e) => {
+          e.preventDefault()
+          const f = new FormData(choix)
+          sauver(p.code, { statut: 'valide', affichage: f.get('affichage'), champs: Object.fromEntries(CHAMPS.map((x) => [x[0], f.has(x[0])])) }, e.submitter)
+        }
+      },
+        h('fieldset', null, h('legend', null, 'Ce que la personne accepte'), AFFICHAGES.map((a) => h('label', null, h('input', { type: 'radio', name: 'affichage', value: a[0], checked: a[0] === d.affichage }), ' ' + a[1]))),
+        h('fieldset', null, h('legend', null, 'Infos en plus du nom ou du pseudonyme'), CHAMPS.map((x) => h('label', null, h('input', { type: 'checkbox', name: x[0], checked: d.champs[x[0]] }), ' ' + x[1]))),
+        h('div.fdf-actions', null,
+          h('button.fdf-btn.fdf-prim', { type: 'submit' }, d.statut === 'valide' ? 'Enregistrer' : 'Enregistrer son accord'),
+          d.statut !== 'refuse' ? h('button.fdf-btn', { type: 'button', onclick: (e) => sauver(p.code, { statut: 'refuse' }, e.target) }, 'Enregistrer son refus') : null,
+          d.statut !== 'attente' ? h('button.fdf-lien', { type: 'button', onclick: (e) => sauver(p.code, { statut: 'attente' }, e.target) }, 'Remettre en attente') : null)
+      )
+      return h('div.fdf-detail', null,
+        h('p.fdf-aide', null, [p.club, pl(p.nb, 'Flèche'), histoire(d)].filter(Boolean).join('. ') + '. ',
+          h('button.fdf-lien', { type: 'button', onclick: () => { ouvrir('palmares'); ouvrirFiche(p.code) } }, 'Ouvrir son palmarès')),
+        h('form.fdf-form', {
+          onsubmit: (e) => {
+            e.preventDefault()
+            const m = mail.value.trim()
+            if (m && !mailOk(m)) return dire('Cette adresse n’est pas valable.')
+            if (d.lienActif && m !== d.email && !confirm('Le lien envoyé à ' + d.email + ' ne marchera plus. Changer l’adresse ?')) return
+            sauver(p.code, { email: m }, e.submitter).then((r) => { if (r) dire('Adresse enregistrée.') })
+          }
+        },
+          h('label.fdf-champ.fdf-large', null, 'Adresse e-mail', mail),
+          h('div.fdf-actions', null,
+            h('button.fdf-btn', { type: 'submit' }, 'Enregistrer l’adresse'),
+            h('button.fdf-btn.fdf-prim', { type: 'button', disabled: !peutEnvoyer, onclick: (e) => envoyerUn(p, d, e.target) }, d.envoye ? 'Renvoyer le mail' : 'Envoyer le mail'),
+            d.lienActif ? h('button.fdf-lien', { type: 'button', onclick: (e) => sauver(p.code, { revoquer: true }, e.target) }, 'Désactiver son lien') : null)),
+        h('details', { open: d.statut !== 'attente' }, h('summary', null, d.statut === 'attente' ? 'La personne a répondu autrement que par le lien' : 'Modifier sa réponse'), choix))
+    }
+
+    async function envoyerUn(p, d, bouton) {
+      if (d.lienActif && !confirm('Renvoyer le mail à ' + d.email + ' ? L’ancien lien ne marchera plus.')) return
+      await pendant(bouton, async () => {
+        const x = (await api('POST', 'envoyer', { codes: [p.code] })).resultats[0]
+        if (!x.ok) throw new Error(x.erreur)
+        dossiers[p.code] = x.dossier
+        rendreEnvoi()
+        rendreListeC()
+        dire('Mail envoyé à ' + d.email + '.')
+      })
+    }
+
+    function formAdresses() {
+      const zone = h('textarea', { rows: 6, spellcheck: false, placeholder: 'EXEMPLE Camille ; camille@exemple.fr' })
+      const bilan = h('p', { 'aria-live': 'polite' })
+      return h('form.fdf-form', {
+        onsubmit: (e) => {
+          e.preventDefault()
+          pendant(e.submitter, async () => {
+            const refus = []
+            let n = 0
+            for (const l of zone.value.split(/\r?\n/).filter((x) => x.trim())) {
+              const [qui, m] = l.split(/[;\t]/).map((s) => (s || '').trim())
+              const gens = personnes.filter((p) => norm(nomDe(p)) === norm(qui) || p.code === qui.toUpperCase())
+              if (gens.length !== 1) { refus.push(qui + (gens.length ? ' (homonymes, utilisez le code)' : ' (inconnu)')); continue }
+              if (!mailOk(m)) { refus.push(qui + ' (adresse illisible)'); continue }
+              const r = await api('POST', 'dossier', { code: gens[0].code, email: m })
+              dossiers[r.dossier.code] = r.dossier
+              n += 1
+              bilan.textContent = pl(n, 'adresse enregistrée', 'adresses enregistrées') + '…'
+            }
+            bilan.textContent = pl(n, 'adresse enregistrée', 'adresses enregistrées') + '.' + (refus.length ? ' Lignes laissées de côté : ' + refus.join(', ') + '.' : '')
+            rendreEnvoi()
+            rendreListeC()
+          })
+        }
+      },
+        h('p', null, 'Une personne par ligne : son nom (ou son code), un point-virgule, son adresse.'),
+        h('label.fdf-champ.fdf-large', null, 'Adresses', zone),
+        h('div.fdf-actions', null, h('button.fdf-btn', { type: 'submit' }, 'Enregistrer les adresses')),
+        bilan)
+    }
+
+    function telecharger(nom, contenu, type) {
+      const a = h('a', { href: URL.createObjectURL(new Blob([contenu], { type })), download: nom })
+      racine.append(a)
+      a.click()
+      a.remove()
+    }
+    function exporter() {
+      /* Une cellule qui commence par = + - @ serait exécutée par le tableur. */
+      const cellule = (v) => { const s = String(v == null ? '' : v); return '"' + (/^[=+\-@]/.test(s) ? "'" + s : s).replace(/"/g, '""') + '"' }
+      const f = FILTRES.find((x) => x[0] === vue.filtre)
+      const lignes = [['Code', 'Nom', 'Prénom', 'Club', 'E-mail', 'Réponse', 'Détail']].concat(
+        chercher(personnes, vue.qc).filter((p) => f[2](dossier(p.code))).map((p) => {
+          const d = dossier(p.code)
+          return [p.code, p.nom, p.prenom, p.club, d.email, STATUTS[d.statut], histoire(d)]
+        }))
+      telecharger('consentements.csv', String.fromCharCode(0xFEFF) + lignes.map((l) => l.map(cellule).join(';')).join('\r\n'), 'text/csv;charset=utf-8')
+    }
+
+    /* ---------- onglet Sauvegarde et journal ---------- */
+
+    function rendreBase() {
+      const journal = h('div', null, h('p.fdf-aide', null, 'Chargement…'))
+      const fichier = h('input', { type: 'file', accept: '.json,application/json' })
+      const avance = h('p', { 'aria-live': 'polite' })
+      zones.base.replaceChildren(
+        h('h3', null, 'Sauvegarde'),
+        h('p', null, 'Le fichier contient tout : noms, homologations, adresses e-mail et réponses. Rangez-le dans un endroit privé, ne l’envoyez pas par mail et ne le mettez jamais sur GitHub.'),
+        h('div.fdf-actions', null, h('button.fdf-btn.fdf-prim', {
+          type: 'button',
+          onclick: (e) => pendant(e.target, async () => {
+            const s = await api('POST', 'sauvegarde')
+            telecharger('fleches-sauvegarde-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(s), 'application/json')
+          })
+        }, 'Télécharger une sauvegarde')),
+        h('details', { open: !personnes.length }, h('summary', null, 'Remplacer le palmarès par un fichier'),
+          h('form.fdf-form', { onsubmit: (e) => { e.preventDefault(); importer(fichier.files[0], avance, e.submitter) } },
+            h('p', null, 'Pour la première mise en place (fichier « base-fleches.json ») ou pour revenir à une sauvegarde. Le palmarès en place est remplacé en entier, seulement si le fichier est complet. Les consentements ne changent pas.'),
+            h('label.fdf-champ.fdf-large', null, 'Fichier', fichier),
+            h('div.fdf-actions', null, h('button.fdf-btn', { type: 'submit' }, 'Remplacer le palmarès')),
+            avance)),
+        h('h3', null, 'Dernières modifications'), journal
+      )
+      api('POST', 'journal').then((r) => {
+        journal.replaceChildren(r.lignes.length ? h('div.fdf-defile', null, h('table', null,
+          h('thead', null, h('tr', null, ['Date', 'Compte', 'Modification', 'Code'].map((t) => h('th', { scope: 'col' }, t)))),
+          h('tbody', null, r.lignes.map((l) => h('tr', null,
+            h('td', { 'data-t': 'Date' }, new Date(l.quand.replace(' ', 'T') + 'Z').toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })),
+            h('td', { 'data-t': 'Compte' }, l.qui || 'page privée'), h('td', { 'data-t': 'Modification' }, l.quoi),
+            h('td', { 'data-t': 'Code' }, l.code ? h('code', null, l.code) : '—')))))) : h('p.fdf-aide', null, 'Rien pour l’instant.'))
+      }).catch((e) => journal.replaceChildren(h('p.fdf-ko', null, e.message)))
+    }
+
+    async function importer(f, avance, bouton) {
+      if (!f) return dire('Choisissez d’abord un fichier.')
+      let b
+      try { b = JSON.parse(await f.text()) } catch (e) { b = null }
+      if (!b || b.format !== 'fdf-base-1' || !Array.isArray(b.flechards) || !Array.isArray(b.homologations)) return dire('Ce fichier n’est pas une base de palmarès.')
+      if (!confirm('Remplacer le palmarès par ce fichier ?\n\n' + pl(b.flechards.length, 'fléchard') + ', ' + pl(b.homologations.length, 'homologation') + '.' + (personnes.length ? '\nEn place aujourd’hui : ' + pl(personnes.length, 'fléchard') + ', ' + pl(infos.homologations, 'homologation') + '.' : ''))) return
+      await pendant(bouton, async () => {
+        await api('POST', 'importer', { etape: 'debut' })
+        const total = b.flechards.length + b.homologations.length
+        let fait = 0
+        for (const cle of ['flechards', 'homologations']) {
+          for (let i = 0; i < b[cle].length; i += LOT_IMPORT) {
+            const lot = b[cle].slice(i, i + LOT_IMPORT)
+            await api('POST', 'importer', { etape: 'lot', [cle]: lot })
+            fait += lot.length
+            avance.textContent = 'Envoi : ' + Math.round((fait / total) * 100) + ' %'
+          }
+        }
+        await api('POST', 'importer', { etape: 'fin', nbFlechards: b.flechards.length, nbHomologations: b.homologations.length })
+        await charger()
+        vue.fiche = null
+        rendreEtat()
+        rendreBase()
+        dire('Palmarès remplacé : ' + pl(personnes.length, 'fléchard') + ', ' + pl(infos.homologations, 'homologation') + '.')
+      }).then(() => { if (/%/.test(avance.textContent)) avance.textContent = '' })
+    }
+
+    /* ---------- démarrage ---------- */
+
+    charger().then(() => {
+      racine.querySelector('.fdf-chargement').remove()
+      racine.append(
+        h('header.fdf-haut', null, h('h2', null, 'Palmarès et consentements'), etat),
+        h('div.fdf-onglets', { role: 'tablist', 'aria-label': 'Espaces du panneau' }, onglets),
+        ...Object.values(zones),
+        h('datalist', { id: 'fdf-clubs' }, clubs.map((c) => h('option', { value: c[0] }))),
+        annonce)
+      rendreEtat()
+      ouvrir(personnes.length ? 'palmares' : 'base')
+    }).catch((e) => {
+      racine.querySelector('.fdf-chargement').replaceWith(h('p.fdf-ko', { role: 'alert' }, e.message))
+    })
+  })()
+  </script>
+</div>
